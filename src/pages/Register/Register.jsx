@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { API_BASE_URL } from '../../utils/api';
+import { toast } from 'react-toastify';
+import { apiFetch } from '../../utils/api';
 import Loader from '../../components/Loader/Loader';
+
+const initialForm = {
+  username: '',
+  first_name: '',
+  last_name: '',
+  email: '',
+  password: '',
+  confirm_password: '',
+};
 
 const Register = () => {
   const [isLoading, setIsLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    username: '',
-    first_name: '',
-    last_name: '',
-    email: '',
-    password: '',
-    confirm_password: '',
-  });
+  const [formData, setFormData] = useState(initialForm);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -25,59 +26,32 @@ const Register = () => {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const { username, first_name, last_name, email, password, confirm_password } = formData;
-    if (!username || !first_name || !last_name || !email || !password || !confirm_password) {
-      toast.warning('Please fill out all fields.');
-      return;
-    }
-
-    if (password !== confirm_password) {
+    if (formData.password !== formData.confirm_password) {
       toast.error('Passwords do not match.');
       return;
     }
+
     setIsLoading(true);
-
     try {
-      fetch(`${API_BASE_URL}/user/register/`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formData),
-      })
-        .then((response) => response.json())
-        .then((data) => {
-          setIsLoading(false);
-          if (data.error) {
-            toast.error(`${data.error}`);
-          } else if (data.username && Array.isArray(data.username)) {
-            toast.error(`${data.username[0]}`);
-          } else {
-            toast.success("Check your mail for confirmation link.");
-            setTimeout(() => {
-              navigate('/login');
-            }, 2000);
-          }
-        })
-        .catch((error) => {
-          setIsLoading(false);
-          console.log("Error during registration:", error);
-          toast.error("An error occurred during registration.");
-        });
-
-    } catch (err) {
+      const data = await apiFetch('/user/register/', {
+        method: 'POST',
+        body: formData,
+        auth: false,
+      });
+      toast.success(data?.detail || 'Check your mail for confirmation link.');
+      navigate('/login');
+    } catch (error) {
+      toast.error(error.message || 'An error occurred during registration.');
+    } finally {
       setIsLoading(false);
-      console.log(err);
-      toast.error("An unexpected error occurred.");
     }
   };
 
   return (
     <section className="container-page animate-page-in py-10 sm:py-16">
-      <ToastContainer />
       <div className="mx-auto w-full max-w-lg">
         <div className="card-surface p-6 sm:p-8">
           <div className="mb-6 text-center">
@@ -190,12 +164,12 @@ const Register = () => {
             </div>
 
             <button type="submit" className="btn-primary mt-2 w-full" disabled={isLoading}>
-              {isLoading ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : "Create account"}
+              {isLoading ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : 'Create account'}
             </button>
           </form>
 
           <p className="mt-6 text-center text-sm text-stone-500">
-            Already have an account?{" "}
+            Already have an account?{' '}
             <Link to="/login" className="font-medium text-stone-900 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-900">
               Log in
             </Link>

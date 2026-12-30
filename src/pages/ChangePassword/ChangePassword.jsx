@@ -1,67 +1,50 @@
 import { useState } from 'react';
-import { toast, ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { useNavigate } from 'react-router-dom';
-import { isAuthenticated } from '../../utils/authCheck';
-import { API_BASE_URL } from '../../utils/api';
+import { toast } from 'react-toastify';
+import { apiFetch } from '../../utils/api';
+import { useAuth } from '../../context/AuthContext';
 import Loader from '../../components/Loader/Loader';
 
 const ChangePassword = () => {
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const navigate = useNavigate();
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const { replaceToken } = useAuth();
 
   const handleChangePassword = async (event) => {
     event.preventDefault();
-
-    if (!isAuthenticated()) {
-      navigate('/login');
-      return;
-    }
-
-    const user_id = localStorage.getItem('bazzar_buddy_user_id');
+    if (isSaving) return;
 
     if (newPassword !== confirmPassword) {
-      toast.error("New password and confirmation password do not match.");
+      toast.error('New password and confirmation password do not match.');
       return;
     }
 
+    setIsSaving(true);
     try {
-      setIsLoading(true);
-      const response = await fetch(`${API_BASE_URL}/user/password_change/`, {
+      const data = await apiFetch('/user/password_change/', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id, old_password: oldPassword, password: newPassword, password2: confirmPassword }),
+        body: {
+          old_password: oldPassword,
+          new_password: newPassword,
+          new_password2: confirmPassword,
+        },
       });
-      const data = await response.json();
-      if (data.message) {
-        toast.success('Password changed successfully');
-        setIsLoading(false);
-        setTimeout(() => {
-          navigate('/dashboard');
-        }, 3000);
-      } else {
-        setIsLoading(false);
-        toast.error('Old password is not correct!');
-        setTimeout(() => {
-          navigate('/dashboard/profile/change-password');
-        }, 3000);
-      }
+      // The server rotates the token on password change; keep this session logged in.
+      if (data?.token) replaceToken(data.token);
+      setOldPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      toast.success(data?.detail || 'Password changed successfully');
     } catch (error) {
-      console.error('Error changing password:', error);
-      setIsLoading(false);
-      toast.error('Error changing password. Please try again.');
-      setTimeout(() => {
-        navigate('/dashboard');
-      }, 2000);
+      toast.error(error.message || 'Error changing password. Please try again.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
   return (
     <div className="animate-page-in mx-auto w-full max-w-lg">
-      <ToastContainer />
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Change password</h1>
         <p className="mt-1.5 text-sm text-stone-500">
@@ -83,6 +66,7 @@ const ChangePassword = () => {
               onChange={(e) => setOldPassword(e.target.value)}
               className="input-field"
               autoComplete="current-password"
+              required
             />
           </div>
 
@@ -98,6 +82,7 @@ const ChangePassword = () => {
               onChange={(e) => setNewPassword(e.target.value)}
               className="input-field"
               autoComplete="new-password"
+              required
             />
           </div>
 
@@ -113,15 +98,16 @@ const ChangePassword = () => {
               onChange={(e) => setConfirmPassword(e.target.value)}
               className="input-field"
               autoComplete="new-password"
+              required
             />
           </div>
 
           <button
             type="submit"
             className="btn-primary w-full"
-            disabled={isLoading}
+            disabled={isSaving}
           >
-            {isLoading ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : "Update password"}
+            {isSaving ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : 'Update password'}
           </button>
         </form>
       </div>

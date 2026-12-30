@@ -2,19 +2,22 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import logo from '../../assets/logo.svg';
-import { clearAuth, useAuth } from '../../utils/authCheck';
+import { useAuth } from '../../context/AuthContext';
 
-const navLinks = [
+const publicNavLinks = [
   { to: '/about', label: 'About' },
   { to: '/products', label: 'Products' },
-  { to: '/add-products', label: 'Sell an item' },
 ];
+
+const sellerNavLink = { to: '/add-products', label: 'Sell an item' };
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const authenticated = useAuth();
+  const { authenticated, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const navLinks = authenticated ? [...publicNavLinks, sellerNavLink] : publicNavLinks;
 
   useEffect(() => {
     setIsMenuOpen(false);
@@ -29,9 +32,9 @@ const Header = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isMenuOpen]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setIsMenuOpen(false);
-    clearAuth();
+    await logout();
     toast.success('Logged out successfully');
     navigate('/login');
   };
@@ -76,17 +79,24 @@ const Header = () => {
 
           <div className="hidden items-center gap-2 lg:flex">
             {authenticated ? (
-              <button type="button" onClick={handleLogout} className="btn-ghost">
-                Log out
-              </button>
+              <>
+                <button type="button" onClick={handleLogout} className="btn-ghost">
+                  Log out
+                </button>
+                <NavLink to="/dashboard" className="btn-primary h-10 px-4">
+                  Dashboard
+                </NavLink>
+              </>
             ) : (
-              <NavLink to="/login" className="btn-ghost">
-                Log in
-              </NavLink>
+              <>
+                <NavLink to="/login" className="btn-ghost">
+                  Log in
+                </NavLink>
+                <NavLink to="/register" className="btn-primary h-10 px-4">
+                  Get started
+                </NavLink>
+              </>
             )}
-            <NavLink to="/dashboard" className="btn-primary h-10 px-4">
-              Dashboard
-            </NavLink>
           </div>
 
           <button
@@ -124,22 +134,28 @@ const Header = () => {
               <div className="my-2 h-px bg-stone-100" />
 
               {authenticated ? (
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
-                >
-                  Log out
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
+                  >
+                    Log out
+                  </button>
+                  <NavLink to="/dashboard" className="btn-primary mt-1 w-full">
+                    Dashboard
+                  </NavLink>
+                </>
               ) : (
-                <NavLink to="/login" className={mobileLinkClass}>
-                  Log in
-                </NavLink>
+                <>
+                  <NavLink to="/login" className={mobileLinkClass}>
+                    Log in
+                  </NavLink>
+                  <NavLink to="/register" className="btn-primary mt-1 w-full">
+                    Get started
+                  </NavLink>
+                </>
               )}
-
-              <NavLink to="/dashboard" className="btn-primary mt-1 w-full">
-                Dashboard
-              </NavLink>
             </nav>
           </div>
         )}

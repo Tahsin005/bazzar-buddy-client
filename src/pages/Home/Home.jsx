@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import heroImg from '../../assets/Sell.png';
-import { useAuth } from '../../utils/authCheck';
+import { useAuth } from '../../context/AuthContext';
 import { FiSearch, FiTag, FiActivity } from 'react-icons/fi';
 
 const features = [
@@ -22,7 +22,7 @@ const features = [
 ];
 
 const Home = () => {
-  const authenticated = useAuth();
+  const { authenticated } = useAuth();
 
   return (
     <div className="animate-page-in">

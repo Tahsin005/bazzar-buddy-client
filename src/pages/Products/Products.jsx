@@ -1,121 +1,109 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 import { FiSearch } from 'react-icons/fi';
-import { API_BASE_URL } from '../../utils/api';
+import { toast } from 'react-toastify';
+import { loadCategories } from '../../utils/categories';
+import { usePaginatedList } from '../../utils/usePaginatedList';
 import ProductCard, { ProductCardSkeleton } from '../../components/ProductCard/ProductCard';
 import EmptyState from '../../components/EmptyState/EmptyState';
 
 const PAGE_SIZE = 9;
+const DEFAULT_FILTERS = { search: '', categories: [], maxPrice: '' };
 
 const Products = () => {
-  const [maxPrice, setMaxPrice] = useState(99999);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [maxPrice, setMaxPrice] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState([]);
+  const [appliedFilters, setAppliedFilters] = useState(DEFAULT_FILTERS);
 
   const [categories, setCategories] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [selectedCategories, setSelectedCategories] = useState([]);
-  const [isCategoriesLoading, setIsCategoriesLoading] = useState(false);
-  const [isProductsLoading, setIsProductsLoading] = useState(false);
-  const [triggerSearch, setTriggerSearch] = useState(false);
-
-  const [page, setPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const [hasNext, setHasNext] = useState(false);
-  const [hasPrevious, setHasPrevious] = useState(false);
-
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  const hasActiveFilters =
-    searchTerm.trim() !== '' || selectedCategories.length > 0 || Number(maxPrice) !== 99999;
+  const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState('');
 
   useEffect(() => {
-    setIsCategoriesLoading(true);
-    const fetchCategories = async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/product/category/`);
-        if (!response.ok) {
-          throw new Error('Failed to fetch categories');
-        }
-        const data = await response.json();
-        setCategories(data);
-      } catch (error) {
-        console.error('Error fetching categories:', error);
-      } finally {
-        setIsCategoriesLoading(false);
-      }
+    let active = true;
+    loadCategories()
+      .then((data) => {
+        if (active) setCategories(data);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setCategoriesError(error.message || 'Could not load categories.');
+      })
+      .finally(() => {
+        if (active) setIsCategoriesLoading(false);
+      });
+    return () => {
+      active = false;
     };
-
-    fetchCategories();
   }, []);
 
-  useEffect(() => {
-    setIsProductsLoading(true);
-    const fetchProducts = async () => {
-      try {
-        const params = new URLSearchParams({
-          available: 'true',
-          max_price: String(maxPrice),
-          page: String(page),
-          page_size: String(PAGE_SIZE),
-        });
-
-        selectedCategories.forEach((slug) => {
-          params.append('categories__slug', slug);
-        });
-
-        if (searchTerm.trim()) {
-          params.append('search', searchTerm.trim());
-        }
-
-        const response = await fetch(`${API_BASE_URL}/product/list/?${params.toString()}`);
-        if (!response.ok) {
-          throw new Error('Failed to fetch products');
-        }
-        const data = await response.json();
-        const items = Array.isArray(data) ? data : (data.results ?? []);
-        setProducts(items);
-        setTotalCount(Array.isArray(data) ? items.length : (data.count ?? items.length));
-        setHasNext(Boolean(data.next));
-        setHasPrevious(Boolean(data.previous));
-      } catch (error) {
-        console.error('Error fetching products:', error);
-      } finally {
-        setIsProductsLoading(false);
+  const {
+    page,
+    setPage,
+    items: products,
+    totalCount,
+    hasNext,
+    hasPrevious,
+    totalPages,
+    isLoading: isProductsLoading,
+    error: productsError,
+  } = usePaginatedList(
+    (pageNumber) => {
+      const params = new URLSearchParams({
+        available: 'true',
+        page: String(pageNumber),
+        page_size: String(PAGE_SIZE),
+      });
+      if (appliedFilters.maxPrice !== '') {
+        params.append('max_price', appliedFilters.maxPrice);
       }
-    };
+      appliedFilters.categories.forEach((slug) => params.append('categories__slug', slug));
+      if (appliedFilters.search) params.append('search', appliedFilters.search);
+      return `/product/list/?${params.toString()}`;
+    },
+    [appliedFilters],
+    PAGE_SIZE,
+    { auth: false },
+  );
 
-    fetchProducts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [triggerSearch, page]);
+  const hasDraftFilters =
+    searchTerm.trim() !== '' || selectedCategories.length > 0 || maxPrice.trim() !== '';
 
-  const handleCategoryChange = (categorySlug) => {
-    setSelectedCategories((prevSelectedCategories) =>
-      prevSelectedCategories.includes(categorySlug)
-        ? prevSelectedCategories.filter((c) => c !== categorySlug)
-        : [...prevSelectedCategories, categorySlug]
-    );
-  };
-
-  const handleSearch = () => {
+  const applyFilters = (nextFilters) => {
     if (page !== 1) {
       setPage(1);
-    } else {
-      setTriggerSearch((prev) => !prev);
     }
+    setAppliedFilters({ ...nextFilters, categories: [...nextFilters.categories] });
+  };
+
+  const handleApply = () => {
+    const trimmedPrice = maxPrice.trim();
+    if (trimmedPrice !== '') {
+      if (!/^\d+(\.\d{1,2})?$/.test(trimmedPrice)) {
+        toast.error('Enter a max price with up to two decimal places.');
+        return;
+      }
+    }
+    applyFilters({
+      search: searchTerm.trim(),
+      categories: [...selectedCategories],
+      maxPrice: trimmedPrice,
+    });
   };
 
   const handleClearFilters = () => {
     setSearchTerm('');
     setSelectedCategories([]);
-    setMaxPrice(99999);
-    if (page !== 1) {
-      setPage(1);
-    } else {
-      setTriggerSearch((prev) => !prev);
-    }
+    setMaxPrice('');
+    applyFilters(DEFAULT_FILTERS);
   };
 
-  const getCategoryName = (categoryId) => {
-    const category = categories.find((cat) => cat.id === categoryId);
-    return category ? category.name : "Unknown";
+  const handleCategoryChange = (categorySlug) => {
+    setSelectedCategories((prevSelectedCategories) =>
+      prevSelectedCategories.includes(categorySlug)
+        ? prevSelectedCategories.filter((c) => c !== categorySlug)
+        : [...prevSelectedCategories, categorySlug],
+    );
   };
 
   return (
@@ -130,12 +118,11 @@ const Products = () => {
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[16rem_1fr]">
-
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="card-surface p-5">
             <div className="flex items-center justify-between">
               <h2 className="section-title">Filters</h2>
-              {hasActiveFilters && (
+              {hasDraftFilters && (
                 <button
                   type="button"
                   onClick={handleClearFilters}
@@ -159,7 +146,10 @@ const Products = () => {
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSearch();
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleApply();
+                    }
                   }}
                 />
               </div>
@@ -170,6 +160,8 @@ const Products = () => {
                   <div className="flex justify-center py-4">
                     <span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-stone-200 border-t-stone-900" />
                   </div>
+                ) : categoriesError ? (
+                  <p className="text-sm text-red-600">{categoriesError}</p>
                 ) : (
                   <div className="max-h-56 space-y-2.5 overflow-y-auto pr-1">
                     {categories.map((category) => (
@@ -191,33 +183,27 @@ const Products = () => {
               </div>
 
               <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label htmlFor="max-price" className="label-field mb-0">
-                    Max price
-                  </label>
-                  <span className="text-sm font-medium text-stone-900">
-                    {Number(maxPrice) >= 99999 ? 'Any' : `$${Number(maxPrice).toLocaleString()}`}
-                  </span>
-                </div>
+                <label htmlFor="max-price" className="label-field">
+                  Max price (USD)
+                </label>
                 <input
                   id="max-price"
-                  type="range"
-                  className="h-1.5 w-full cursor-pointer accent-stone-900"
+                  type="number"
+                  className="input-field"
                   min="0"
-                  max="99999"
-                  step="10"
+                  step="0.01"
+                  placeholder="Any"
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(e.target.value)}
                 />
               </div>
 
-              <button onClick={handleSearch} className="btn-primary w-full">
+              <button type="button" onClick={handleApply} className="btn-primary w-full">
                 Apply filters
               </button>
             </div>
           </div>
         </aside>
-
 
         <section>
           {isProductsLoading ? (
@@ -226,6 +212,17 @@ const Products = () => {
                 <ProductCardSkeleton key={index} />
               ))}
             </div>
+          ) : productsError ? (
+            <EmptyState
+              icon={FiSearch}
+              title="Could not load products"
+              description={productsError}
+              action={
+                <button type="button" onClick={handleApply} className="btn-secondary mt-5">
+                  Try again
+                </button>
+              }
+            />
           ) : products.length > 0 ? (
             <>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -233,9 +230,7 @@ const Products = () => {
                   <ProductCard
                     key={product.id}
                     product={product}
-                    categoryText={product.categories
-                      .map((categoryId) => getCategoryName(categoryId))
-                      .join(', ')}
+                    categoryText={(product.categories ?? []).map((category) => category.name).join(', ')}
                   />
                 ))}
               </div>
@@ -243,6 +238,7 @@ const Products = () => {
               {totalPages > 1 && (
                 <div className="mt-10 flex items-center justify-center gap-4">
                   <button
+                    type="button"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={!hasPrevious}
                     className="btn-secondary h-10 px-4"
@@ -253,6 +249,7 @@ const Products = () => {
                     Page {page} of {totalPages}
                   </span>
                   <button
+                    type="button"
                     onClick={() => setPage((p) => p + 1)}
                     disabled={!hasNext}
                     className="btn-secondary h-10 px-4"
@@ -268,7 +265,7 @@ const Products = () => {
               title="No products found"
               description="Try widening your price range or clearing some category filters."
               action={
-                hasActiveFilters ? (
+                hasDraftFilters ? (
                   <button type="button" onClick={handleClearFilters} className="btn-secondary mt-5">
                     Clear filters
                   </button>

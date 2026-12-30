@@ -20,30 +20,30 @@ Bazzar Buddy is your premier online marketplace where users can both buy and sel
 ## Installation
 
 ### Prerequisites
-    . Web browser (Chrome, Firefox, Safari, etc.)
-    . Code editor (VSCode, Sublime Text, etc.) - optional for development
+
+- Node.js 18+ and npm
+- The `bazzar-buddy-server` API running on `http://127.0.0.1:8000`
+
 ### Steps
 
- Clone this repository:
+```bash
+git clone https://github.com/Tahsin005/BazzarBuddy
+cd BazzarBuddy/bazzar-buddy-client
+npm install
+cp .env.example .env   # VITE_API_BASE_URL=/api/v1 (Vite proxies /api to the Django server)
+npm run dev
+```
+
+The dev server runs at `http://localhost:5173` and proxies `/api/*` to `http://127.0.0.1:8000`.
+
+For production, build with `npm run build` and set `VITE_API_BASE_URL` to the full API base URL including `/api/v1` (for example `https://api.example.com/api/v1`).
+
+### Checks
 
 ```bash
-  git clone https://github.com/Tahsin005/BazzarBuddy
-  cd BazzarBuddy
-
+npm run lint
+npm test          # unit tests for shared utilities
+npm run build
 ```
-    
-Open the project in your preferred code editor or directly in your file explorer.
 
-Open index.html in your web browser to view the site.
-
-For development, you can use a live server extension in your code editor to automatically reload the page on changes.
-
-## Documentation
-
-[Documentation](https://docs.google.com/document/d/1T4xksYexwfVn3DL_4BhjQ74RO2jSyqf8FNJl_0ZwBBM/edit?usp=sharing)
-
-
-## Live Link
-
-https://bazzar-buddy.vercel.app/
-
+CI runs these on every push and pull request (`.github/workflows/ci.yml`).

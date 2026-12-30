@@ -1,54 +1,66 @@
-import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import 'react-toastify/dist/ReactToastify.css';
-import { toast, ToastContainer } from 'react-toastify';
-import { API_BASE_URL } from '../../utils/api';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'react-toastify';
+import { apiFetch } from '../../utils/api';
+import { loadCategories } from '../../utils/categories';
+import { isValidPriceInput, normalizePriceInput } from '../../utils/price';
+import { useAuth } from '../../context/AuthContext';
 import Loader from '../../components/Loader/Loader';
+import EmptyState from '../../components/EmptyState/EmptyState';
 
 const EditProducts = () => {
-  const location = useLocation();
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
   const [formData, setFormData] = useState({
     name: '',
     image: '',
     description: '',
     price: '',
-    categories: '',
   });
-  const navigate = useNavigate();
-  const { product } = location.state || {};
-  const [isCategoriesLoading, setIsCategoriesLoading] = useState(false);
+  const [selectedCategories, setSelectedCategories] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [ownerId, setOwnerId] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    if (product) {
-      setFormData({
-        name: product.name,
-        image: product.image,
-        description: product.description,
-        price: product.price,
-        categories: product.categories[0]?.id || '',
+    const controller = new AbortController();
+    let active = true;
+
+    Promise.all([
+      apiFetch(`/product/list/${id}/`, { auth: false, signal: controller.signal }),
+      loadCategories(),
+    ])
+      .then(([productData, categoryData]) => {
+        if (!active) return;
+        setFormData({
+          name: productData.name ?? '',
+          image: productData.image ?? '',
+          description: productData.description ?? '',
+          price: String(productData.price ?? ''),
+        });
+        setSelectedCategories((productData.categories ?? []).map((category) => category.id));
+        setCategories(categoryData);
+        setOwnerId(productData.added_by ?? null);
+        setLoadError('');
+      })
+      .catch((error) => {
+        if (error?.name === 'AbortError' || !active) return;
+        setLoadError(error.status === 404 ? 'Product not found.' : (error.message || 'Could not load this product.'));
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
       });
 
-      setIsCategoriesLoading(true);
-      const fetchCategories = async () => {
-        try {
-          const response = await fetch(`${API_BASE_URL}/product/category/`);
-          if (!response.ok) {
-            throw new Error('Failed to fetch categories');
-          }
-          const data = await response.json();
-          setCategories(data);
-          setIsCategoriesLoading(false);
-        } catch (error) {
-          console.error('Error fetching categories:', error);
-          setIsCategoriesLoading(false);
-        }
-      };
-
-      fetchCategories();
-    }
-  }, [product]);
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [id]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -58,78 +70,111 @@ const EditProducts = () => {
     }));
   };
 
+  const toggleCategory = (categoryId) => {
+    setSelectedCategories((previous) =>
+      previous.includes(categoryId)
+        ? previous.filter((item) => item !== categoryId)
+        : [...previous, categoryId],
+    );
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const id = product.id;
-    const token = localStorage.getItem("bazzar_buddy_token");
-    if (!token) {
-      navigate("/login");
+    if (isSaving) return;
+
+    if (!isValidPriceInput(formData.price)) {
+      toast.error('Enter a price of at least $0.01 with up to two decimal places.');
+      return;
     }
-    const updateDproduct = {
-      id: id,
-      name: formData.name,
-      categories: [parseInt(formData.categories)],
-      image: formData.image,
-      description: formData.description,
-      price: parseInt(formData.price),
-      added_by: product.added_by,
-      bought_by: product.bought_by,
-    };
+    if (selectedCategories.length === 0) {
+      toast.error('Select at least one category.');
+      return;
+    }
 
-    setIsLoading(true);
-
+    setIsSaving(true);
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/product/list/${id}/`,
-        {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(updateDproduct),
-        }
-      );
-      if (response.status === 200) {
-        toast.success("Product details updated successfully");
-        setIsLoading(false);
-        setTimeout(() => {
-          navigate("/products");
-        }, 3000);
-      } else {
-        setIsLoading(false);
-        console.log(
-          "Product details update failed status code:",
-          response.status
-        );
-      }
+      await apiFetch(`/product/list/${id}/`, {
+        method: 'PATCH',
+        body: {
+          name: formData.name.trim(),
+          description: formData.description.trim(),
+          image: formData.image.trim(),
+          price: normalizePriceInput(formData.price),
+          category_ids: selectedCategories,
+        },
+      });
+      toast.success('Product details updated successfully');
+      navigate(`/products/${id}`);
     } catch (error) {
-      setIsLoading(false);
-      console.log(error);
+      toast.error(error.message || 'Could not update the product.');
+      setIsSaving(false);
     }
   };
 
   const deleteProduct = async () => {
-    const product_id = product.id;
-    const url = `${API_BASE_URL}/product/list/${product_id}/`;
+    if (isDeleting) return;
+    if (!window.confirm('Delete this product? This cannot be undone.')) return;
 
+    setIsDeleting(true);
     try {
-      const response = await fetch(url, {
-        method: "DELETE",
-      });
-      if (response.ok) {
-        toast.success("Product deleted successfully");
-        setTimeout(() => {
-          navigate("/products");
-        }, 3000);
-      } else {
-        console.error("Error deleting product:", response.statusText);
-      }
+      await apiFetch(`/product/list/${id}/`, { method: 'DELETE' });
+      toast.success('Product deleted successfully');
+      navigate('/dashboard/my-listings');
     } catch (error) {
-      console.error("Error:", error);
+      toast.error(error.message || 'Could not delete the product.');
+      setIsDeleting(false);
     }
   };
 
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <Loader className="h-8 w-8" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <section className="container-page animate-page-in py-10 sm:py-14">
+        <div className="mx-auto w-full max-w-4xl">
+          <EmptyState
+            icon={null}
+            title="Could not load product"
+            description={loadError}
+            action={
+              <Link to="/dashboard/my-listings" className="btn-secondary mt-5">
+                Back to my listings
+              </Link>
+            }
+          />
+        </div>
+      </section>
+    );
+  }
+
+  const isOwner = ownerId != null && user != null && Number(ownerId) === Number(user.id);
+  if (!isOwner) {
+    return (
+      <section className="container-page animate-page-in py-10 sm:py-14">
+        <div className="mx-auto w-full max-w-4xl">
+          <EmptyState
+            icon={null}
+            title="Not allowed"
+            description="You can only edit products that you listed."
+            action={
+              <Link to={`/products/${id}`} className="btn-secondary mt-5">
+                Back to product
+              </Link>
+            }
+          />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="container-page animate-page-in py-10 sm:py-14">
-      <ToastContainer />
       <div className="mx-auto w-full max-w-4xl">
         <div className="mb-8">
           <h1 className="page-title">Edit product</h1>
@@ -201,37 +246,31 @@ const EditProducts = () => {
                     value={formData.price}
                     onChange={handleChange}
                     placeholder="0.00"
-                    min="0"
+                    min="0.01"
+                    step="0.01"
                     className="input-field"
                     required
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="categories" className="label-field">
-                    Category
-                  </label>
-                  <select
-                    name="categories"
-                    id="categories"
-                    value={formData.categories}
-                    onChange={handleChange}
-                    className="select-field"
-                    required
-                  >
-                    <option value="" disabled>
-                      Select a category
-                    </option>
-                    {isCategoriesLoading ? (
-                      <option disabled>Loading...</option>
-                    ) : (
-                      categories.map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
+                  <span className="label-field">Categories</span>
+                  <div className="max-h-32 space-y-2 overflow-y-auto rounded-lg border border-stone-200 p-3">
+                    {categories.map((category) => (
+                      <label
+                        key={category.id}
+                        className="flex cursor-pointer items-center gap-2 text-sm text-stone-700"
+                      >
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-stone-300 accent-stone-900"
+                          checked={selectedCategories.includes(category.id)}
+                          onChange={() => toggleCategory(category.id)}
+                        />
+                        {category.name}
+                      </label>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -240,11 +279,12 @@ const EditProducts = () => {
                   type="button"
                   onClick={deleteProduct}
                   className="btn-danger"
+                  disabled={isSaving || isDeleting}
                 >
-                  Delete product
+                  {isDeleting ? <Loader className="h-5 w-5 border-red-200 border-t-red-600" /> : 'Delete product'}
                 </button>
-                <button type="submit" className="btn-primary sm:px-6" disabled={isLoading}>
-                  {isLoading ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : "Save changes"}
+                <button type="submit" className="btn-primary sm:px-6" disabled={isSaving || isDeleting}>
+                  {isSaving ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : 'Save changes'}
                 </button>
               </div>
             </form>
@@ -252,11 +292,11 @@ const EditProducts = () => {
 
           <div className="card-surface hidden overflow-hidden lg:block">
             <div className="aspect-square w-full bg-stone-100">
-              {product?.image ? (
+              {formData.image ? (
                 <img
                   className="h-full w-full object-cover"
-                  src={product.image}
-                  alt={product?.name || 'Product preview'}
+                  src={formData.image}
+                  alt={formData.name || 'Product preview'}
                 />
               ) : (
                 <div className="flex h-full items-center justify-center text-sm text-stone-400">
@@ -267,7 +307,7 @@ const EditProducts = () => {
             <div className="p-4">
               <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Preview</p>
               <p className="mt-1 line-clamp-1 text-sm font-semibold text-stone-900">
-                {product?.name || 'Product name'}
+                {formData.name || 'Product name'}
               </p>
             </div>
           </div>

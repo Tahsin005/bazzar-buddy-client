@@ -1,5 +1,6 @@
 /* eslint-disable react/prop-types */
 import { Link } from 'react-router-dom';
+import { formatMoney } from '../../utils/format';
 
 const ProductCard = ({ product, categoryText }) => {
   return (
@@ -23,11 +24,10 @@ const ProductCard = ({ product, categoryText }) => {
         </p>
         <div className="mt-auto flex items-center justify-between gap-3 pt-4">
           <span className="text-lg font-semibold tracking-tight text-stone-900">
-            ${product.price}
+            {formatMoney(product.price)}
           </span>
           <Link
-            to="/product-details"
-            state={{ product }}
+            to={`/products/${product.id}`}
             className="shrink-0 text-sm font-semibold text-stone-900 underline decoration-stone-300 underline-offset-4 transition hover:decoration-stone-900"
           >
             View details

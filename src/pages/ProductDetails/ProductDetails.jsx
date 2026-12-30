@@ -1,173 +1,167 @@
-import { useEffect, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { FiArrowLeft } from 'react-icons/fi';
-import { toast, ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { API_BASE_URL } from '../../utils/api';
+import { toast } from 'react-toastify';
+import { apiFetch } from '../../utils/api';
+import { formatMoney } from '../../utils/format';
+import { useAuth } from '../../context/AuthContext';
 import Loader from '../../components/Loader/Loader';
+import EmptyState from '../../components/EmptyState/EmptyState';
 
 const ProductDetails = () => {
+  const { id } = useParams();
   const location = useLocation();
-  const navigate = useNavigate();
-  const { product } = location.state || {};
-  const [userBalance, setUserBalance] = useState(null);
-  const [review, setReview] = useState([]);
-  const [newReview, setNewReview] = useState("");
-  const [isReviewLoading, setIsReviewLoading] = useState(false);
-  const [categories, setCategories] = useState([]);
+  const { authenticated, user, account, setBalance } = useAuth();
+
+  const [product, setProduct] = useState(null);
+  const [isProductLoading, setIsProductLoading] = useState(true);
+  const [productError, setProductError] = useState('');
+
+  const [reviews, setReviews] = useState([]);
+  const [isReviewLoading, setIsReviewLoading] = useState(true);
+  const [reviewError, setReviewError] = useState('');
+  const [newReview, setNewReview] = useState('');
+  const [isReviewSubmitting, setIsReviewSubmitting] = useState(false);
+  const [isBuying, setIsBuying] = useState(false);
 
   useEffect(() => {
-    if (!product) return;
-
-    setIsReviewLoading(true);
-    try {
-      const user_account = localStorage.getItem('bazzar_buddy_user_account');
-      fetch(`${API_BASE_URL}/user/account/${user_account}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data && data?.balance) {
-            setUserBalance(data.balance);
-          }
-        });
-    } catch (error) {
-      console.error(error);
-    }
-
-    try {
-      fetch(`${API_BASE_URL}/product/review/?product__id=${product?.id}`)
-        .then((response) => response.json())
-        .then((data) => {
-          setReview(data);
-          setIsReviewLoading(false);
-        });
-    } catch (error) {
-      console.error(error);
-    }
-
-    const fetchCategories = async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/product/category/`);
-        if (!response.ok) {
-          throw new Error('Failed to fetch categories');
-        }
-        const data = await response.json();
-        setCategories(data);
-      } catch (error) {
-        console.error('Error fetching categories:', error);
-      }
-    };
-
-    fetchCategories();
-  }, [product]);
-
-  if (!product) {
-    return <Navigate to="/products" replace />;
-  }
-
-  const getCategoryName = (categoryId) => {
-    const category = categories.find((cat) => cat.id === categoryId);
-    return category ? category.name : "Unknown";
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    addReview(e);
-  };
-
-  const handlePurchase = (e) => {
-    e.preventDefault();
-    buyProduct(e);
-  };
-
-  const buyProduct = (event) => {
-    event.preventDefault();
-
-    const product_id = product?.id;
-    const user_id = localStorage.getItem("bazzar_buddy_user_id");
-    let seller_id = null;
-
-    if (product.bought_by) {
-      toast.error('Product already bought by another user.');
-      return;
-    }
-
-    if (product.price > userBalance) {
-      toast.error("Insufficient balance to purchase the product.");
-      setTimeout(() => {
-        navigate("/dashboard/profile/deposit");
-      }, 2000);
-      return;
-    }
-
-    seller_id = product.added_by;
-
-    fetch(`${API_BASE_URL}/product/buy/`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ product_id, user_id, seller_id }),
-    })
-      .then((response) => {
-        if (response.status == 200) {
-          toast.success("Product bought successfully");
-          setTimeout(() => {
-            navigate("/dashboard");
-          }, 2000);
-        } else {
-          console.log("Error buying product");
-        }
+    const controller = new AbortController();
+    let active = true;
+    setIsProductLoading(true);
+    setProductError('');
+    apiFetch(`/product/list/${id}/`, { auth: false, signal: controller.signal })
+      .then((data) => {
+        if (active) setProduct(data);
       })
       .catch((error) => {
-        console.error("Error buying product", error);
-      });
-  };
-
-  const addReview = (event) => {
-    event.preventDefault();
-    const token = localStorage.getItem("bazzar_buddy_token");
-    if (!token) {
-      navigate("/login");
-      return;
-    }
-    const body = newReview;
-    const product_id = product?.id;
-    const user_id = localStorage.getItem("bazzar_buddy_user_id");
-
-    try {
-      const formData = new FormData();
-      formData.append("body", body);
-      formData.append("product", product_id);
-      formData.append("user", user_id);
-
-      fetch(`${API_BASE_URL}/product/review/`, {
-        method: "POST",
-        body: formData,
+        if (error?.name === 'AbortError' || !active) return;
+        setProduct(null);
+        setProductError(error.status === 404 ? 'Product not found.' : (error.message || 'Could not load this product.'));
       })
-        .then((response) => {
-          if (response.ok) {
-            setReview([...review, { body, user: user_id }]);
-            setNewReview("");
-            toast.success("Review submitted successfully");
-          } else {
-            console.log("Error while reviewing");
-          }
-        })
-        .catch((error) => {
-          console.error("Error submitting review:", error);
-        });
+      .finally(() => {
+        if (active) setIsProductLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [id]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setIsReviewLoading(true);
+    setReviewError('');
+    apiFetch(`/product/review/?product__id=${id}`, { auth: false, signal: controller.signal })
+      .then((data) => {
+        if (active) setReviews(Array.isArray(data) ? data : (data.results ?? []));
+      })
+      .catch((error) => {
+        if (error?.name === 'AbortError' || !active) return;
+        setReviewError(error.message || 'Could not load reviews.');
+      })
+      .finally(() => {
+        if (active) setIsReviewLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [id]);
+
+  const buyProduct = async () => {
+    if (isBuying) return;
+    setIsBuying(true);
+    try {
+      const data = await apiFetch('/product/buy/', {
+        method: 'POST',
+        body: { product_id: Number(id) },
+      });
+      if (data.product) setProduct(data.product);
+      setBalance(data.balance);
+      toast.success(data.detail || 'Product bought successfully');
     } catch (error) {
-      console.log(error);
+      toast.error(error.message || 'Could not buy this product.');
+    } finally {
+      setIsBuying(false);
     }
   };
+
+  const addReview = async (event) => {
+    event.preventDefault();
+    if (!newReview.trim() || isReviewSubmitting) return;
+    setIsReviewSubmitting(true);
+    try {
+      const created = await apiFetch('/product/review/', {
+        method: 'POST',
+        body: { product: Number(id), body: newReview.trim() },
+      });
+      setReviews((previous) => [created, ...previous]);
+      setNewReview('');
+      toast.success('Review submitted successfully');
+    } catch (error) {
+      toast.error(error.message || 'Could not submit review.');
+    } finally {
+      setIsReviewSubmitting(false);
+    }
+  };
+
+  if (isProductLoading) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <Loader className="h-8 w-8" />
+      </div>
+    );
+  }
+
+  if (productError || !product) {
+    return (
+      <div className="container-page pt-8 sm:pt-12">
+        <EmptyState
+          title="Could not load product"
+          description={productError || 'Product not found.'}
+          action={
+            <Link to="/products" className="btn-primary mt-5">
+              Back to products
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  const userId = user?.id;
+  const isOwner = userId != null && Number(product.added_by) === Number(userId);
+  const isBuyer = userId != null && Number(product.bought_by) === Number(userId);
+  const canReview = Boolean(authenticated && (isOwner || isBuyer));
+  const hasReviewed = reviews.some((review) => Number(review.user) === Number(userId));
 
   const formatDate = (dateString) => {
     if (!dateString) return '';
-    const options = { year: 'numeric', month: 'long', day: 'numeric' };
-    return new Date(dateString).toLocaleDateString(undefined, options);
+    return new Date(dateString).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   };
 
-  const isOwner = product.added_by == localStorage.getItem('bazzar_buddy_user_id');
-  const isBuyer = product.bought_by && product.bought_by == localStorage.getItem("bazzar_buddy_user_id");
-  const canReview = Boolean(isBuyer || isOwner);
+  const renderBuyArea = () => {
+    if (!authenticated) {
+      return (
+        <Link to="/login" state={{ from: location }} className="btn-primary px-6">
+          Log in to buy
+        </Link>
+      );
+    }
+    if (isOwner) return null;
+    const isSold = Boolean(product.bought_by);
+    return (
+      <button
+        type="button"
+        onClick={buyProduct}
+        disabled={isSold || isBuying}
+        className="btn-primary px-6 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {isBuying ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : (isSold ? 'Sold out' : 'Buy now')}
+      </button>
+    );
+  };
 
   return (
     <div className="container-page animate-page-in pt-6 sm:pt-10">
@@ -180,7 +174,6 @@ const ProductDetails = () => {
       </Link>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
-
         <div className="overflow-hidden rounded-3xl border border-stone-200 bg-stone-100">
           <img
             src={product.image}
@@ -189,15 +182,22 @@ const ProductDetails = () => {
           />
         </div>
 
-
         <div className="flex flex-col justify-center">
           <span className="badge-soft self-start bg-stone-100 text-stone-600">
-            {product.categories.map((categoryId) => getCategoryName(categoryId)).join(', ')}
+            {(product.categories ?? []).map((category) => category.name).join(', ') || 'Uncategorized'}
           </span>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
             {product.name}
           </h1>
-          <p className="mt-4 text-2xl font-semibold text-stone-900">${product.price}</p>
+          <p className="mt-4 text-2xl font-semibold text-stone-900">
+            {formatMoney(product.price)}
+          </p>
+
+          {authenticated && account?.balance != null && !isOwner && (
+            <p className="mt-2 text-sm text-stone-500">
+              Your balance: {formatMoney(account.balance)}
+            </p>
+          )}
 
           <div className="my-6 h-px bg-stone-200" />
 
@@ -205,62 +205,67 @@ const ProductDetails = () => {
 
           <div className="mt-8 flex flex-wrap gap-3">
             {isOwner && (
-              <Link to="/edit-products" state={{ product }} className="btn-secondary">
+              <Link to={`/edit-products/${product.id}`} className="btn-secondary">
                 Edit product
               </Link>
             )}
-            {userBalance && (
-              <button onClick={handlePurchase} className="btn-primary px-6">
-                {product.bought_by ? "Sold out" : "Buy now"}
-              </button>
-            )}
+            {renderBuyArea()}
           </div>
         </div>
       </div>
 
+      <div className="mt-16 max-w-2xl">
+        <h2 className="section-title">Reviews</h2>
+        <div className="mt-4 space-y-4">
+          {isReviewLoading ? (
+            <div className="flex h-24 items-center">
+              <Loader className="h-6 w-6" />
+            </div>
+          ) : reviewError ? (
+            <p className="text-sm text-red-600">{reviewError}</p>
+          ) : (
+            <>
+              {reviews.length > 0 ? (
+                <div className="space-y-3">
+                  {reviews.map((review) => (
+                    <div key={review.id} className="card-surface p-4">
+                      <p className="text-sm text-stone-800">{review.body}</p>
+                      {review.created_on && (
+                        <p className="mt-2 text-xs text-stone-500">{formatDate(review.created_on)}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-stone-500">No reviews yet.</p>
+              )}
 
-      {canReview && (
-        <div className="mt-16 max-w-2xl">
-          <h2 className="section-title">Reviews</h2>
-          <div className="mt-4">
-            {isReviewLoading ? (
-              <div className="flex h-24 items-center">
-                <Loader className="h-6 w-6" />
-              </div>
-            ) : review.length > 0 ? (
-              <div className="space-y-3">
-                {review.map((rev, index) => (
-                  <div key={index} className="card-surface p-4">
-                    <p className="text-sm text-stone-800">{rev.body}</p>
-                    {rev.created_on && (
-                      <p className="mt-2 text-xs text-stone-500">{formatDate(rev.created_on)}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="card-surface p-5">
-                <label htmlFor="review" className="label-field">
-                  Write a review
-                </label>
-                <textarea
-                  id="review"
-                  value={newReview}
-                  onChange={(e) => setNewReview(e.target.value)}
-                  className="textarea-field"
-                  placeholder="Share your experience with this product..."
-                  rows="4"
-                ></textarea>
-                <button type="submit" className="btn-primary mt-4">
-                  Submit review
-                </button>
-              </form>
-            )}
-          </div>
+              {canReview && !hasReviewed && (
+                <form onSubmit={addReview} className="card-surface p-5">
+                  <label htmlFor="review" className="label-field">
+                    Write a review
+                  </label>
+                  <textarea
+                    id="review"
+                    value={newReview}
+                    onChange={(e) => setNewReview(e.target.value)}
+                    className="textarea-field"
+                    placeholder="Share your experience with this product..."
+                    rows="4"
+                    required
+                  ></textarea>
+                  <button type="submit" className="btn-primary mt-4" disabled={isReviewSubmitting}>
+                    {isReviewSubmitting ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : 'Submit review'}
+                  </button>
+                </form>
+              )}
+              {canReview && hasReviewed && (
+                <p className="text-sm text-stone-500">You have already reviewed this product.</p>
+              )}
+            </>
+          )}
         </div>
-      )}
-
-      <ToastContainer />
+      </div>
     </div>
   );
 };

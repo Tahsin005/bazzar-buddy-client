@@ -1,64 +1,26 @@
-import { useEffect, useState } from 'react';
 import { FiInbox } from 'react-icons/fi';
-import { API_BASE_URL } from '../../utils/api';
+import { usePaginatedList } from '../../utils/usePaginatedList';
+import { formatMoney } from '../../utils/format';
 import Loader from '../../components/Loader/Loader';
 import EmptyState from '../../components/EmptyState/EmptyState';
 
 const PAGE_SIZE = 10;
 
-const formatMoney = (value) => {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return `$${value}`;
-  return `$${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-};
-
 const Transactions = () => {
-  const [transactions, setTransactions] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState('');
-
-  const [page, setPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const [hasNext, setHasNext] = useState(false);
-  const [hasPrevious, setHasPrevious] = useState(false);
-
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-
-  useEffect(() => {
-    const user_id = localStorage.getItem('bazzar_buddy_user_id');
-    if (!user_id) {
-      setErrorMessage('User not found. Please log in.');
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-    const fetchTransactions = async () => {
-      try {
-        const params = new URLSearchParams({
-          page: String(page),
-          page_size: String(PAGE_SIZE),
-        });
-        const response = await fetch(`${API_BASE_URL}/transaction/transactions/${user_id}/?${params.toString()}`);
-        if (!response.ok) {
-          throw new Error('Failed to fetch transactions');
-        }
-        const data = await response.json();
-        const items = Array.isArray(data) ? data : (data.results ?? []);
-        setTransactions(items);
-        setTotalCount(Array.isArray(data) ? items.length : (data.count ?? items.length));
-        setHasNext(Boolean(data.next));
-        setHasPrevious(Boolean(data.previous));
-      } catch (error) {
-        console.error('Error fetching transactions:', error);
-        setErrorMessage('Error fetching transactions. Please try again.');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchTransactions();
-  }, [page]);
+  const {
+    page,
+    setPage,
+    items: transactions,
+    hasNext,
+    hasPrevious,
+    totalPages,
+    isLoading,
+    error,
+  } = usePaginatedList(
+    (pageNumber) => `/transaction/transactions/?page=${pageNumber}&page_size=${PAGE_SIZE}`,
+    [],
+    PAGE_SIZE,
+  );
 
   const getBadgeClass = (transactionType) => {
     switch (transactionType?.toLowerCase()) {
@@ -82,9 +44,9 @@ const Transactions = () => {
         <p className="mt-1.5 text-sm text-stone-500">A record of deposits, payments, and incoming funds.</p>
       </div>
 
-      {errorMessage && (
+      {error && (
         <div id="error-container" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {errorMessage}
+          {error}
         </div>
       )}
 
@@ -102,12 +64,13 @@ const Transactions = () => {
                     <th className="px-4 py-3 font-semibold">Amount</th>
                     <th className="px-4 py-3 font-semibold">Balance after</th>
                     <th className="px-4 py-3 font-semibold">Type</th>
+                    <th className="px-4 py-3 font-semibold">Item</th>
                     <th className="px-4 py-3 font-semibold">Date</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {transactions.map((transaction, index) => (
-                    <tr key={index} className="text-stone-700">
+                  {transactions.map((transaction) => (
+                    <tr key={transaction.id} className="text-stone-700">
                       <td className={`whitespace-nowrap px-4 py-3 font-medium ${isOutgoing(transaction.transaction_type) ? 'text-stone-900' : 'text-emerald-700'}`}>
                         {isOutgoing(transaction.transaction_type) ? '-' : '+'}
                         {formatMoney(transaction.amount)}
@@ -120,6 +83,7 @@ const Transactions = () => {
                           {transaction.transaction_type}
                         </span>
                       </td>
+                      <td className="px-4 py-3 text-stone-600">{transaction.product_name || '—'}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-stone-500">
                         {new Date(transaction.timestamp).toLocaleString()}
                       </td>
@@ -133,6 +97,7 @@ const Transactions = () => {
           {totalPages > 1 && (
             <div className="mt-8 flex items-center justify-center gap-4">
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={!hasPrevious}
                 className="btn-secondary h-10 px-4"
@@ -143,6 +108,7 @@ const Transactions = () => {
                 Page {page} of {totalPages}
               </span>
               <button
+                type="button"
                 onClick={() => setPage((p) => p + 1)}
                 disabled={!hasNext}
                 className="btn-secondary h-10 px-4"

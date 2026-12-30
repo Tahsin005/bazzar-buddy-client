@@ -1,43 +1,46 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast, ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { API_BASE_URL } from '../../utils/api';
+import { toast } from 'react-toastify';
+import { apiFetch } from '../../utils/api';
+import { loadCategories } from '../../utils/categories';
+import { isValidPriceInput, normalizePriceInput } from '../../utils/price';
 import Loader from '../../components/Loader/Loader';
 
+const initialForm = {
+  name: '',
+  image: '',
+  description: '',
+  price: '',
+};
+
 const AddProducts = () => {
-  const [formData, setFormData] = useState({
-    name: '',
-    image: '',
-    description: '',
-    price: '',
-    categories: '',
-  });
+  const [formData, setFormData] = useState(initialForm);
+  const [selectedCategories, setSelectedCategories] = useState([]);
   const [categories, setCategories] = useState([]);
   const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState('');
   const [isProductAdding, setIsProductAdding] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const token = localStorage.getItem("bazzar_buddy_token");
-    if (!token) {
-      navigate("/login");
-    }
+    let active = true;
 
-    const loadCategories = async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/product/category/`);
-        const data = await response.json();
-        setCategories(data);
-        setIsCategoriesLoading(false);
-      } catch (err) {
-        console.log(err);
-        setIsCategoriesLoading(false);
-      }
+    loadCategories()
+      .then((data) => {
+        if (active) setCategories(data);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setCategoriesError(error.message || 'Could not load categories.');
+      })
+      .finally(() => {
+        if (active) setIsCategoriesLoading(false);
+      });
+
+    return () => {
+      active = false;
     };
-
-    loadCategories();
-  }, [navigate]);
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -47,55 +50,49 @@ const AddProducts = () => {
     }));
   };
 
+  const toggleCategory = (categoryId) => {
+    setSelectedCategories((previous) =>
+      previous.includes(categoryId)
+        ? previous.filter((id) => id !== categoryId)
+        : [...previous, categoryId],
+    );
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const token = localStorage.getItem("bazzar_buddy_token");
-    if (!token) {
-      navigate("/login");
+    if (isProductAdding) return;
+
+    if (!isValidPriceInput(formData.price)) {
+      toast.error('Enter a price of at least $0.01 with up to two decimal places.');
+      return;
+    }
+    if (selectedCategories.length === 0) {
+      toast.error('Select at least one category.');
+      return;
     }
 
-    const added_by = parseInt(localStorage.getItem('bazzar_buddy_user_id'));
-    const newProduct = {
-      name: formData.name,
-      description: formData.description,
-      image: formData.image,
-      price: parseInt(formData.price),
-      added_by: added_by,
-      bought_by: null,
-      categories: [parseInt(formData.categories)],
-    };
-
+    setIsProductAdding(true);
     try {
-      setIsProductAdding(true);
-      const response = await fetch(`${API_BASE_URL}/product/list/`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      await apiFetch('/product/list/', {
+        method: 'POST',
+        body: {
+          name: formData.name.trim(),
+          description: formData.description.trim(),
+          image: formData.image.trim(),
+          price: normalizePriceInput(formData.price),
+          category_ids: selectedCategories,
         },
-        body: JSON.stringify(newProduct),
       });
-
-      if (response.ok) {
-        toast.success("Product has been listed successfully");
-        setIsProductAdding(false);
-        setTimeout(() => {
-          navigate("/products");
-        }, 3000);
-      } else {
-        const errorData = await response.json();
-        setIsProductAdding(false);
-        toast.error(`Failed to list the product: ${errorData.message}`);
-      }
+      toast.success('Product has been listed successfully');
+      navigate('/products');
     } catch (error) {
-      console.error("Error adding product:", error);
+      toast.error(error.message || 'Failed to list the product. Please try again.');
       setIsProductAdding(false);
-      toast.error("Error adding product. Please try again.");
     }
   };
 
   return (
     <section className="container-page animate-page-in py-10 sm:py-14">
-      <ToastContainer />
       <div className="mx-auto w-full max-w-2xl">
         <div className="mb-8">
           <h1 className="page-title">List a product</h1>
@@ -166,37 +163,39 @@ const AddProducts = () => {
                   value={formData.price}
                   onChange={handleChange}
                   placeholder="0.00"
-                  min="0"
+                  min="0.01"
+                  step="0.01"
                   className="input-field"
                   required
                 />
               </div>
 
               <div>
-                <label htmlFor="categories" className="label-field">
-                  Category
-                </label>
-                <select
-                  name="categories"
-                  id="categories"
-                  value={formData.categories}
-                  onChange={handleChange}
-                  className="select-field"
-                  required
-                >
-                  <option value="" disabled>
-                    Select a category
-                  </option>
-                  {isCategoriesLoading ? (
-                    <option disabled>Loading...</option>
-                  ) : (
-                    categories.map((category) => (
-                      <option key={category.id} value={category.id}>
+                <span className="label-field">Categories</span>
+                {isCategoriesLoading ? (
+                  <div className="flex h-10 items-center">
+                    <Loader className="h-5 w-5" />
+                  </div>
+                ) : categoriesError ? (
+                  <p className="text-sm text-red-600">{categoriesError}</p>
+                ) : (
+                  <div className="max-h-32 space-y-2 overflow-y-auto rounded-lg border border-stone-200 p-3">
+                    {categories.map((category) => (
+                      <label
+                        key={category.id}
+                        className="flex cursor-pointer items-center gap-2 text-sm text-stone-700"
+                      >
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-stone-300 accent-stone-900"
+                          checked={selectedCategories.includes(category.id)}
+                          onChange={() => toggleCategory(category.id)}
+                        />
                         {category.name}
-                      </option>
-                    ))
-                  )}
-                </select>
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -204,9 +203,9 @@ const AddProducts = () => {
               <button
                 type="submit"
                 className="btn-primary w-full sm:w-auto sm:px-6"
-                disabled={isProductAdding}
+                disabled={isProductAdding || isCategoriesLoading}
               >
-                {isProductAdding ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : "List product"}
+                {isProductAdding ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : 'List product'}
               </button>
             </div>
           </form>

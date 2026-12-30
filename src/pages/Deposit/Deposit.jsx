@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
-import { toast, ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { useState } from 'react';
+import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
-import { API_BASE_URL } from '../../utils/api';
+import { apiFetch } from '../../utils/api';
+import { useAuth } from '../../context/AuthContext';
 import Loader from '../../components/Loader/Loader';
 
 const Deposit = () => {
@@ -10,65 +10,41 @@ const Deposit = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    const token = localStorage.getItem('bazzar_buddy_token');
-    if (!token) {
-      navigate('/login');
-    }
-  }, [navigate]);
+  const { setBalance } = useAuth();
 
   const handleDeposit = async (event) => {
     event.preventDefault();
 
-    setIsLoading(true);
-    const amountValue = parseInt(amount);
-    const accountValue = parseInt(localStorage.getItem('bazzar_buddy_user_account'));
-
-    if (isNaN(amountValue) || isNaN(accountValue)) {
+    const amountValue = Number(amount);
+    if (!amount || !Number.isFinite(amountValue)) {
       setErrorMessage('Invalid input. Please enter a valid amount.');
-      setIsLoading(false);
       return;
     }
-
     if (amountValue < 100) {
-      setErrorMessage('');
-      setIsLoading(false);
-      toast.info('Minimum deposit amount is $100.');
+      setErrorMessage('Minimum deposit amount is $100.');
       return;
     }
 
+    setErrorMessage('');
+    setIsLoading(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/transaction/deposit/`, {
+      const data = await apiFetch('/transaction/deposit/', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ amount: amountValue, account: accountValue }),
+        body: { amount: amountValue.toFixed(2) },
       });
-
-      if (response.ok) {
-        toast.success(`You have successfully deposited $${amountValue}`);
-        setAmount('');
-        setIsLoading(false);
-        setTimeout(() => {
-          navigate('/dashboard');
-        }, 2000);
-      } else {
-        const data = await response.json();
-        setIsLoading(false);
-        toast.error(data.message || 'Failed to deposit. Please try again.');
-      }
+      setBalance(data.balance);
+      toast.success(`You have successfully deposited $${amountValue.toLocaleString()}`);
+      setAmount('');
+      navigate('/dashboard');
     } catch (error) {
-      console.error('Error during deposit:', error);
+      toast.error(error.message || 'Failed to deposit. Please try again.');
+    } finally {
       setIsLoading(false);
-      toast.error('Error during deposit. Please try again.');
     }
   };
 
   return (
     <div className="animate-page-in mx-auto w-full max-w-lg">
-      <ToastContainer />
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Add funds</h1>
         <p className="mt-1.5 text-sm text-stone-500">Deposit money into your BazzarBuddy balance.</p>
@@ -84,10 +60,15 @@ const Deposit = () => {
               type="number"
               id="amount"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                if (errorMessage) setErrorMessage('');
+              }}
               className="input-field"
               placeholder="Minimum $100"
-              min="0"
+              min="100"
+              step="0.01"
+              required
             />
             {errorMessage && (
               <p id="error-container" className="mt-2 text-sm text-red-600">
@@ -101,7 +82,7 @@ const Deposit = () => {
             className="btn-primary w-full"
             disabled={isLoading}
           >
-            {isLoading ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : "Deposit"}
+            {isLoading ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : 'Deposit'}
           </button>
         </form>
       </div>
