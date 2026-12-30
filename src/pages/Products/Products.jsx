@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { BlinkBlur } from 'react-loading-indicators';
+import { FiSearch } from 'react-icons/fi';
+import { API_BASE_URL } from '../../utils/api';
+import ProductCard, { ProductCardSkeleton } from '../../components/ProductCard/ProductCard';
+import EmptyState from '../../components/EmptyState/EmptyState';
+
+const PAGE_SIZE = 9;
 
 const Products = () => {
-  const [allProducts, setAllProducts] = useState(20);
   const [maxPrice, setMaxPrice] = useState(99999);
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -14,31 +17,29 @@ const Products = () => {
   const [isProductsLoading, setIsProductsLoading] = useState(false);
   const [triggerSearch, setTriggerSearch] = useState(false);
 
-  console.log(selectedCategories);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [hasPrevious, setHasPrevious] = useState(false);
 
-  const productss = [
-    { id: 1, name: "Smartphone", category: "Electronics", price: 300, image: "https://i.ibb.co.com/gD4Ps8N/1.jpg" },
-    { id: 2, name: "T-shirt", category: "Clothing", price: 20, image: "https://i.ibb.co.com/TtjdRN5/2.jpg" },
-    { id: 3, name: "Book", category: "Books", price: 15, image: "https://i.ibb.co.com/tQqdGhG/3.jpg" },
-    { id: 4, name: "Mixer", category: "Home Appliances", price: 100, image: "https://i.ibb.co.com/3spy4d1/4.jpg" },
-    { id: 5, name: "Football", category: "Sports", price: 25, image: "https://i.ibb.co.com/gD4Ps8N/1.jpg" },
-    { id: 6, name: "Toy Car", category: "Toys", price: 10, image: "https://i.ibb.co.com/TtjdRN5/2.jpg" },
-  ];
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const hasActiveFilters =
+    searchTerm.trim() !== '' || selectedCategories.length > 0 || Number(maxPrice) !== 99999;
 
   useEffect(() => {
     setIsCategoriesLoading(true);
     const fetchCategories = async () => {
       try {
-        const response = await fetch('https://lifted-listed-backend.onrender.com/product/category/');
+        const response = await fetch(`${API_BASE_URL}/product/category/`);
         if (!response.ok) {
           throw new Error('Failed to fetch categories');
         }
         const data = await response.json();
         setCategories(data);
-        setIsCategoriesLoading(false);
-        console.log(data);
       } catch (error) {
         console.error('Error fetching categories:', error);
+      } finally {
+        setIsCategoriesLoading(false);
       }
     };
 
@@ -49,38 +50,41 @@ const Products = () => {
     setIsProductsLoading(true);
     const fetchProducts = async () => {
       try {
-        let rootUrl = `https://lifted-listed-backend.onrender.com/product/list/?max_price=${maxPrice}`;
+        const params = new URLSearchParams({
+          available: 'true',
+          max_price: String(maxPrice),
+          page: String(page),
+          page_size: String(PAGE_SIZE),
+        });
 
-        if (selectedCategories.length > 0) {
-          for (let i = 0; i < selectedCategories.length; i++) {
-            rootUrl += `&categories__slug=${selectedCategories[i]}`;
-          }
+        selectedCategories.forEach((slug) => {
+          params.append('categories__slug', slug);
+        });
+
+        if (searchTerm.trim()) {
+          params.append('search', searchTerm.trim());
         }
 
-        if (searchTerm) {
-          rootUrl += `&search=${searchTerm}`;
-        }
-
-        console.log(maxPrice);
-        console.log(rootUrl);
-
-        const response = await fetch(rootUrl);
+        const response = await fetch(`${API_BASE_URL}/product/list/?${params.toString()}`);
         if (!response.ok) {
           throw new Error('Failed to fetch products');
         }
         const data = await response.json();
-        const unsoldProducts = data.filter(product => !product.bought_by);
-        setProducts(unsoldProducts);
-
-        console.log(data);
-        setIsProductsLoading(false);
+        const items = Array.isArray(data) ? data : (data.results ?? []);
+        setProducts(items);
+        setTotalCount(Array.isArray(data) ? items.length : (data.count ?? items.length));
+        setHasNext(Boolean(data.next));
+        setHasPrevious(Boolean(data.previous));
       } catch (error) {
         console.error('Error fetching products:', error);
+      } finally {
+        setIsProductsLoading(false);
       }
-    }
+    };
 
     fetchProducts();
-  }, [triggerSearch]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [triggerSearch, page]);
 
   const handleCategoryChange = (categorySlug) => {
     setSelectedCategories((prevSelectedCategories) =>
@@ -91,7 +95,22 @@ const Products = () => {
   };
 
   const handleSearch = () => {
-    setTriggerSearch(!triggerSearch);
+    if (page !== 1) {
+      setPage(1);
+    } else {
+      setTriggerSearch((prev) => !prev);
+    }
+  };
+
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setSelectedCategories([]);
+    setMaxPrice(99999);
+    if (page !== 1) {
+      setPage(1);
+    } else {
+      setTriggerSearch((prev) => !prev);
+    }
   };
 
   const getCategoryName = (categoryId) => {
@@ -100,118 +119,166 @@ const Products = () => {
   };
 
   return (
-    <>
-      <div className="px-4 py-10 mx-auto max-w-7xl sm:px-6 lg:px-8">
-        <section className="mb-10">
-          <h2 className="mb-6 text-3xl font-bold text-gray-800">Filter Products</h2>
-          <div className="space-y-6">
-            <div>
-              <label className="block mb-2 font-medium text-gray-700">Search:</label>
-              <input
-                type="text"
-                className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300"
-                placeholder="Search products..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+    <div className="container-page animate-page-in pt-8 sm:pt-12">
+      <div className="mb-8">
+        <h1 className="page-title">Products</h1>
+        <p className="mt-1.5 text-sm text-stone-500">
+          {isProductsLoading
+            ? 'Loading listings…'
+            : `${totalCount} ${totalCount === 1 ? 'item' : 'items'} available`}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[16rem_1fr]">
+
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <div className="card-surface p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="section-title">Filters</h2>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleClearFilters}
+                  className="text-xs font-medium text-stone-500 underline decoration-stone-300 underline-offset-4 transition hover:text-stone-900"
+                >
+                  Clear all
+                </button>
+              )}
             </div>
-            <div>
-              <label className="block mb-4 font-medium text-gray-700">Categories:</label>
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+
+            <div className="mt-4 space-y-5">
+              <div>
+                <label htmlFor="product-search" className="label-field">
+                  Search
+                </label>
+                <input
+                  id="product-search"
+                  type="text"
+                  className="input-field"
+                  placeholder="Search products..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSearch();
+                  }}
+                />
+              </div>
+
+              <div>
+                <span className="label-field">Categories</span>
                 {isCategoriesLoading ? (
-                  <div className="flex items-center justify-center">
-                    <BlinkBlur color="#2563eb" size="small" text="" textColor="" />
+                  <div className="flex justify-center py-4">
+                    <span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-stone-200 border-t-stone-900" />
                   </div>
                 ) : (
-                  categories.map((category) => (
-                    <label key={category.id} className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        className="w-5 h-5 text-blue-600 form-checkbox"
-                        checked={selectedCategories.includes(category.slug)}
-                        onChange={() => handleCategoryChange(category.slug)}
-                      />
-                      <span className="text-lg text-gray-800">{category.name}</span>
-                    </label>
-                  ))
+                  <div className="max-h-56 space-y-2.5 overflow-y-auto pr-1">
+                    {categories.map((category) => (
+                      <label
+                        key={category.id}
+                        className="flex cursor-pointer items-center gap-2.5 text-sm text-stone-700"
+                      >
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-stone-300 accent-stone-900"
+                          checked={selectedCategories.includes(category.slug)}
+                          onChange={() => handleCategoryChange(category.slug)}
+                        />
+                        {category.name}
+                      </label>
+                    ))}
+                  </div>
                 )}
               </div>
-            </div>
 
-            <div>
-              <label className="block mb-2 font-medium text-gray-700">
-                Max Price: ${maxPrice}
-              </label>
-              <input
-                type="range"
-                className="w-full"
-                min="0"
-                max="9999"
-                step="10"
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
-              />
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label htmlFor="max-price" className="label-field mb-0">
+                    Max price
+                  </label>
+                  <span className="text-sm font-medium text-stone-900">
+                    {Number(maxPrice) >= 99999 ? 'Any' : `$${Number(maxPrice).toLocaleString()}`}
+                  </span>
+                </div>
+                <input
+                  id="max-price"
+                  type="range"
+                  className="h-1.5 w-full cursor-pointer accent-stone-900"
+                  min="0"
+                  max="99999"
+                  step="10"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(e.target.value)}
+                />
+              </div>
+
+              <button onClick={handleSearch} className="btn-primary w-full">
+                Apply filters
+              </button>
             </div>
-            <button
-              onClick={handleSearch}
-              className="px-4 py-2 font-semibold text-white bg-black rounded-lg hover:text-black hover:bg-yellow-300"
-            >
-              Apply Filters
-            </button>
           </div>
-        </section>
+        </aside>
+
 
         <section>
-          <h2 className="mb-6 text-3xl font-bold text-gray-800">Products</h2>
-          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {isProductsLoading ? (<div className="flex items-center justify-center h-52">
-              <BlinkBlur color="#2563eb" size="large" text="" textColor="" />
-            </div>) : (
-              products.length > 0 ? (
-                products.slice(0, allProducts).map((product) => (
-                  <div key={product.id} className="card bg-[#ADD8FF] shadow-xl h-full">
-                    <figure>
-                      <img
-                        src={product.image}
-                        alt={product.name}
-                        className="object-cover w-full h-48"
-                      />
-                    </figure>
-                    <div className="p-6 card-body">
-                      <h2 className="text-xl font-semibold card-title">{product.name}</h2>
-                      <div>
-                        <h2 className="text-sm text-gray-600">
-                          Category: {product.categories.map((categoryId) => getCategoryName(categoryId)).join(', ')}
-                        </h2>
-                      </div>
-                      <h2 className="mt-2 font-semibold text-md">
-                        Price: <span>${product.price}</span>
-                      </h2>
-                      <p className="mt-2 text-sm text-gray-700">
-                        {product.description}
-                      </p>
-                      <div className="justify-center mt-4 card-actions">
-                        <Link
-                          to={`/product-details`}
-                          state={{ product }}
-                          className="w-full px-6 py-2 text-lg font-semibold text-center text-white transition duration-300 ease-in-out transform bg-black hover:bg-yellow-300 hover:text-black rounded-xl hover:shadow-lg"
-                        >
-                          Details
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="flex items-center justify-center mt-10">
-                  <p className="text-4xl font-bold text-gray-700">No Products Found</p>
+          {isProductsLoading ? (
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <ProductCardSkeleton key={index} />
+              ))}
+            </div>
+          ) : products.length > 0 ? (
+            <>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {products.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    categoryText={product.categories
+                      .map((categoryId) => getCategoryName(categoryId))
+                      .join(', ')}
+                  />
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="mt-10 flex items-center justify-center gap-4">
+                  <button
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={!hasPrevious}
+                    className="btn-secondary h-10 px-4"
+                  >
+                    Previous
+                  </button>
+                  <span className="text-sm text-stone-600">
+                    Page {page} of {totalPages}
+                  </span>
+                  <button
+                    onClick={() => setPage((p) => p + 1)}
+                    disabled={!hasNext}
+                    className="btn-secondary h-10 px-4"
+                  >
+                    Next
+                  </button>
                 </div>
-              )
-            )}
-          </div>
+              )}
+            </>
+          ) : (
+            <EmptyState
+              icon={FiSearch}
+              title="No products found"
+              description="Try widening your price range or clearing some category filters."
+              action={
+                hasActiveFilters ? (
+                  <button type="button" onClick={handleClearFilters} className="btn-secondary mt-5">
+                    Clear filters
+                  </button>
+                ) : null
+              }
+            />
+          )}
         </section>
       </div>
-    </>
+    </div>
   );
 };
 

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { BlinkBlur } from 'react-loading-indicators';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { API_BASE_URL } from '../../utils/api';
+import Loader from '../../components/Loader/Loader';
 
 const Register = () => {
   const [isLoading, setIsLoading] = useState(false);
@@ -40,7 +41,7 @@ const Register = () => {
     setIsLoading(true);
 
     try {
-      fetch("https://lifted-listed-backend.onrender.com/user/register/", {
+      fetch(`${API_BASE_URL}/user/register/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -59,7 +60,6 @@ const Register = () => {
             setTimeout(() => {
               navigate('/login');
             }, 2000);
-            console.dir(data)
           }
         })
         .catch((error) => {
@@ -73,44 +73,40 @@ const Register = () => {
       console.log(err);
       toast.error("An unexpected error occurred.");
     }
-
   };
 
   return (
-    <>
+    <section className="container-page animate-page-in py-10 sm:py-16">
       <ToastContainer />
-      <section className="py-10 sm:py-16 lg:py-24">
-        <div className="px-6 mx-auto max-w-7xl lg:px-8">
-          <div className="p-8 bg-white rounded-lg shadow-lg">
-            <h1 className="mb-6 text-2xl font-bold text-center text-gray-800 md:text-4xl">Sign Up</h1>
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Username */}
-              <div>
-                <label
-                  htmlFor="username"
-                  className="block mb-1 text-2xl font-medium text-gray-700"
-                >
-                  Username
-                </label>
-                <input
-                  type="text"
-                  name="username"
-                  id="username"
-                  value={formData.username}
-                  onChange={handleChange}
-                  className="block w-full px-3 py-2 text-gray-700 bg-gray-100 border border-gray-200 rounded focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Enter your username"
-                  required
-                />
-              </div>
+      <div className="mx-auto w-full max-w-lg">
+        <div className="card-surface p-6 sm:p-8">
+          <div className="mb-6 text-center">
+            <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Create your account</h1>
+            <p className="mt-1.5 text-sm text-stone-500">Start buying and selling on BazzarBuddy.</p>
+          </div>
 
-              {/* First Name */}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="username" className="label-field">
+                Username
+              </label>
+              <input
+                type="text"
+                name="username"
+                id="username"
+                value={formData.username}
+                onChange={handleChange}
+                className="input-field"
+                placeholder="Choose a username"
+                autoComplete="username"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label
-                  htmlFor="first_name"
-                  className="block mb-1 text-2xl font-medium text-gray-700"
-                >
-                  First Name
+                <label htmlFor="first_name" className="label-field">
+                  First name
                 </label>
                 <input
                   type="text"
@@ -118,19 +114,15 @@ const Register = () => {
                   id="first_name"
                   value={formData.first_name}
                   onChange={handleChange}
-                  className="block w-full px-3 py-2 text-gray-700 bg-gray-100 border border-gray-200 rounded focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Enter your first name"
+                  className="input-field"
+                  placeholder="First name"
+                  autoComplete="given-name"
                   required
                 />
               </div>
-
-              {/* Last Name */}
               <div>
-                <label
-                  htmlFor="last_name"
-                  className="block mb-1 text-2xl font-medium text-gray-700"
-                >
-                  Last Name
+                <label htmlFor="last_name" className="label-field">
+                  Last name
                 </label>
                 <input
                   type="text"
@@ -138,99 +130,79 @@ const Register = () => {
                   id="last_name"
                   value={formData.last_name}
                   onChange={handleChange}
-                  className="block w-full px-3 py-2 text-gray-700 bg-gray-100 border border-gray-200 rounded focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Enter your last name"
+                  className="input-field"
+                  placeholder="Last name"
+                  autoComplete="family-name"
                   required
                 />
               </div>
+            </div>
 
-              {/* Email */}
-              <div>
-                <label
-                  htmlFor="email"
-                  className="block mb-1 text-2xl font-medium text-gray-700"
-                >
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  name="email"
-                  id="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="block w-full px-3 py-2 text-gray-700 bg-gray-100 border border-gray-200 rounded focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Enter your email"
-                  required
-                />
-              </div>
+            <div>
+              <label htmlFor="email" className="label-field">
+                Email address
+              </label>
+              <input
+                type="email"
+                name="email"
+                id="email"
+                value={formData.email}
+                onChange={handleChange}
+                className="input-field"
+                placeholder="you@example.com"
+                autoComplete="email"
+                required
+              />
+            </div>
 
-              {/* Password */}
-              <div>
-                <label
-                  htmlFor="password"
-                  className="block mb-1 text-2xl font-medium text-gray-700"
-                >
-                  Password
-                </label>
-                <input
-                  type="password"
-                  name="password"
-                  id="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="block w-full px-3 py-2 text-gray-700 bg-gray-100 border border-gray-200 rounded focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Enter your password"
-                  required
-                />
-              </div>
+            <div>
+              <label htmlFor="password" className="label-field">
+                Password
+              </label>
+              <input
+                type="password"
+                name="password"
+                id="password"
+                value={formData.password}
+                onChange={handleChange}
+                className="input-field"
+                placeholder="Create a password"
+                autoComplete="new-password"
+                required
+              />
+            </div>
 
-              {/* Confirm Password */}
-              <div>
-                <label
-                  htmlFor="confirm_password"
-                  className="block mb-1 text-2xl font-medium text-gray-700"
-                >
-                  Confirm Password
-                </label>
-                <input
-                  type="password"
-                  name="confirm_password"
-                  id="confirm_password"
-                  value={formData.confirm_password}
-                  onChange={handleChange}
-                  className="block w-full px-3 py-2 text-gray-700 bg-gray-100 border border-gray-200 rounded focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Confirm your password"
-                  required
-                />
-              </div>
+            <div>
+              <label htmlFor="confirm_password" className="label-field">
+                Confirm password
+              </label>
+              <input
+                type="password"
+                name="confirm_password"
+                id="confirm_password"
+                value={formData.confirm_password}
+                onChange={handleChange}
+                className="input-field"
+                placeholder="Re-enter your password"
+                autoComplete="new-password"
+                required
+              />
+            </div>
 
-              {/* Submit Button */}
-              <div className="mt-8 space-x-4">
-                <button
-                  type="submit"
-                  className="w-full px-6 py-3 text-lg font-semibold text-white transition duration-300 ease-in-out transform bg-black rounded-lg hover:text-black hover:bg-yellow-300 hover:shadow-lg"
-                >
-                  {isLoading ? <BlinkBlur color="#2563eb" size="medium" text="" textColor="" /> : "Register"}
-                </button>
-              </div>
+            <button type="submit" className="btn-primary mt-2 w-full" disabled={isLoading}>
+              {isLoading ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : "Create account"}
+            </button>
+          </form>
 
-              {/* Login Link */}
-              <p className="mt-4 text-sm text-center text-gray-600">
-                Already have an account?{" "}
-                <a
-                  href="/login"
-                  className="font-medium text-blue-600 hover:underline"
-                >
-                  Login
-                </a>
-              </p>
-            </form>
-
-          </div>
+          <p className="mt-6 text-center text-sm text-stone-500">
+            Already have an account?{" "}
+            <Link to="/login" className="font-medium text-stone-900 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-900">
+              Log in
+            </Link>
+          </p>
         </div>
-      </section>
-
-    </>
+      </div>
+    </section>
   );
 };
 

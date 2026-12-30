@@ -1,34 +1,39 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
 import { useEffect, useState } from "react";
-import { BlinkBlur } from 'react-loading-indicators';
+import { Link } from 'react-router-dom';
+import { FiTag } from 'react-icons/fi';
+import { API_BASE_URL } from '../../utils/api';
+import ProductCard, { ProductCardSkeleton } from '../../components/ProductCard/ProductCard';
+import EmptyState from '../../components/EmptyState/EmptyState';
 
-const MyShortlistedProducts = ({ }) => {
-  const [allProducts, setAllProducts] = useState(8);
-  const [maxPrice, setMaxPrice] = useState(99999);
-  const [searchTerm, setSearchTerm] = useState("");
+const PAGE_SIZE = 9;
 
+const MyShortlistedProducts = () => {
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
-  const [selectedCategories, setSelectedCategories] = useState([]);
   const [isCategoriesLoading, setIsCategoriesLoading] = useState(false);
   const [isProductsLoading, setIsProductsLoading] = useState(false);
-  const [triggerSearch, setTriggerSearch] = useState(false);
+
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [hasPrevious, setHasPrevious] = useState(false);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   useEffect(() => {
     setIsCategoriesLoading(true);
     const fetchCategories = async () => {
       try {
-        const response = await fetch('https://lifted-listed-backend.onrender.com/product/category/');
+        const response = await fetch(`${API_BASE_URL}/product/category/`);
         if (!response.ok) {
           throw new Error('Failed to fetch categories');
         }
         const data = await response.json();
         setCategories(data);
-        setIsCategoriesLoading(false);
-        console.log(data);
       } catch (error) {
         console.error('Error fetching categories:', error);
+      } finally {
+        setIsCategoriesLoading(false);
       }
     };
 
@@ -36,26 +41,36 @@ const MyShortlistedProducts = ({ }) => {
   }, []);
 
   useEffect(() => {
+    const userId = localStorage.getItem('bazzar_buddy_user_id');
+    if (!userId) return;
+
     setIsProductsLoading(true);
-    try {
-      const fetchPoducts = async () => {
-        let rootUrl = `https://lifted-listed-backend.onrender.com/product/list/`;
-        const response = await fetch(rootUrl);
+    const fetchProducts = async () => {
+      try {
+        const params = new URLSearchParams({
+          added_by: userId,
+          page: String(page),
+          page_size: String(PAGE_SIZE),
+        });
+        const response = await fetch(`${API_BASE_URL}/product/list/?${params.toString()}`);
         if (!response.ok) {
           throw new Error('Failed to fetch products');
         }
         const data = await response.json();
-        const userId = localStorage.getItem('bazzar_buddy_user_id');
-        const filteredProducts = data.filter(product => product.added_by == userId);
-        setProducts(filteredProducts);
+        const items = Array.isArray(data) ? data : (data.results ?? []);
+        setProducts(items);
+        setTotalCount(Array.isArray(data) ? items.length : (data.count ?? items.length));
+        setHasNext(Boolean(data.next));
+        setHasPrevious(Boolean(data.previous));
+      } catch (error) {
+        console.error('Error fetching products:', error);
+      } finally {
         setIsProductsLoading(false);
       }
+    };
 
-      fetchPoducts();
-    } catch (error) {
-      console.error('Error fetching products:', error);
-    }
-  }, []);
+    fetchProducts();
+  }, [page]);
 
   const getCategoryName = (categoryId) => {
     const category = categories.find((cat) => cat.id === categoryId);
@@ -63,58 +78,67 @@ const MyShortlistedProducts = ({ }) => {
   };
 
   return (
-    <main className="max-w-screen-xl px-6 py-10 mx-auto md:px-12 lg:px-16">
-      <h1 className="mb-8 text-3xl font-bold text-center md:text-4xl">My Shortlisted Products</h1>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {isProductsLoading && isCategoriesLoading ? (
-          <div className="flex items-center justify-center mt-40">
-            <BlinkBlur color="#2563eb" size="medium" text="" textColor="" />
-          </div>
-        ) : (
-          products && products.length > 0 ? (
-            products.slice(0, allProducts).map((product) => (
-              <div key={product.id} className="card bg-[#ADD8FF] shadow-xl h-full">
-                <figure>
-                  <img
-                    src={product.image}
-                    alt="product image"
-                    className="object-cover w-full h-48"
-                  />
-                </figure>
-                <div className="p-6 card-body">
-                  <h2 className="text-xl font-semibold card-title">{product.name}</h2>
-                  <div>
-                    <h2 className="text-sm text-gray-600">
-                      Category: {product.categories.map((categoryId) => getCategoryName(categoryId)).join(', ')}
-                    </h2>
-                  </div>
-                  <h2 className="mt-2 font-semibold text-md">
-                    Price: <span>${product.price}</span>
-                  </h2>
-                  <p className="mt-2 text-sm text-gray-700">
-                    {product.description}
-                  </p>
-                  <div className="justify-center mt-4 card-actions">
-                    <Link
-                      to={`/product-details`}
-                      state={{ product }}
-                      className="w-full px-6 py-2 text-lg font-semibold text-center text-white transition duration-300 ease-in-out transform bg-black hover:bg-yellow-300 hover:text-black rounded-xl hover:shadow-lg"
-                    >
-                      Details
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className="flex items-center justify-center mt-20">
-              <p className="text-4xl font-bold text-gray-700">No Products Found</p>
-            </div>
-          )
-        )}
+    <div className="animate-page-in">
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">My shortlisted products</h1>
+        <p className="mt-1.5 text-sm text-stone-500">Listings you&apos;ve put up for sale.</p>
       </div>
-    </main>
+
+      {isProductsLoading || isCategoriesLoading ? (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <ProductCardSkeleton key={index} />
+          ))}
+        </div>
+      ) : products.length > 0 ? (
+        <>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            {products.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                categoryText={product.categories
+                  .map((categoryId) => getCategoryName(categoryId))
+                  .join(', ')}
+              />
+            ))}
+          </div>
+
+          {totalPages > 1 && (
+            <div className="mt-8 flex items-center justify-center gap-4">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={!hasPrevious}
+                className="btn-secondary h-10 px-4"
+              >
+                Previous
+              </button>
+              <span className="text-sm text-stone-600">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                onClick={() => setPage((p) => p + 1)}
+                disabled={!hasNext}
+                className="btn-secondary h-10 px-4"
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <EmptyState
+          icon={FiTag}
+          title="No listings yet"
+          description="List your first item and it will show up here."
+          action={
+            <Link to="/add-products" className="btn-primary mt-5">
+              List a product
+            </Link>
+          }
+        />
+      )}
+    </div>
   );
 };
 

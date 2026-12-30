@@ -22,6 +22,7 @@ import ProductDetails from './pages/ProductDetails/ProductDetails.jsx'
 import EditProducts from './pages/EditProducts/EditProducts.jsx'
 
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute.jsx'
+import GuestRoute from './components/GuestRoute/GuestRoute.jsx'
 import ErrorPage from './pages/ErrorPage/ErrorPage.jsx'
 
 const router = createBrowserRouter([
@@ -51,8 +52,22 @@ const router = createBrowserRouter([
       },
       { path: '/edit-products', element: <EditProducts></EditProducts> },
       { path: '/contact', element: <Contact></Contact> },
-      { path: '/register', element: <Register></Register> },
-      { path: '/login', element: <Login></Login> },
+      {
+        path: '/register',
+        element: (
+          <GuestRoute>
+            <Register />
+          </GuestRoute>
+        ),
+      },
+      {
+        path: '/login',
+        element: (
+          <GuestRoute>
+            <Login />
+          </GuestRoute>
+        ),
+      },
       {
         path: '/dashboard',
         element: (

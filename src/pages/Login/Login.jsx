@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
-import { BlinkBlur } from 'react-loading-indicators';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { API_BASE_URL } from '../../utils/api';
+import { notifyAuthChange } from '../../utils/authCheck';
+import Loader from '../../components/Loader/Loader';
 
 const Login = () => {
   const [username, setUsername] = useState("");
@@ -20,7 +22,7 @@ const Login = () => {
 
     setIsLoading(true);
 
-    fetch("https://lifted-listed-backend.onrender.com/user/login/", {
+    fetch(`${API_BASE_URL}/user/login/`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -34,7 +36,7 @@ const Login = () => {
           localStorage.setItem("bazzar_buddy_user_id", data.user_id);
           const user_id = data.user_id;
 
-          fetch(`https://lifted-listed-backend.onrender.com/user/account/?user_id=${user_id}`)
+          fetch(`${API_BASE_URL}/user/account/?user_id=${user_id}`)
             .then((res) => res.json())
             .then((value) => {
               var ID = 0;
@@ -47,6 +49,7 @@ const Login = () => {
               if (data && value && ID) {
                 localStorage.setItem("bazzar_buddy_user_account", ID);
                 localStorage.setItem("bazzar_buddy_username", username);
+                notifyAuthChange();
                 setIsLoading(false);
 
                 toast.success('Logged in successfully');
@@ -74,17 +77,17 @@ const Login = () => {
   };
 
   return (
-    <section className="py-10 sm:py-16 lg:py-24">
-      <div className="px-6 mx-auto max-w-7xl lg:px-8">
-        <div className="p-8 bg-white rounded-lg shadow-lg">
-          <h1 className="mb-6 text-2xl font-bold text-center text-gray-800 md:text-4xl">Login</h1>
-          <form onSubmit={handleLogin} className="space-y-6">
-            {/* Username */}
+    <section className="container-page animate-page-in py-10 sm:py-16">
+      <div className="mx-auto w-full max-w-md">
+        <div className="card-surface p-6 sm:p-8">
+          <div className="mb-6 text-center">
+            <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Welcome back</h1>
+            <p className="mt-1.5 text-sm text-stone-500">Log in to your BazzarBuddy account.</p>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label
-                htmlFor="username"
-                className="block mb-1 text-2xl font-medium text-gray-700"
-              >
+              <label htmlFor="username" className="label-field">
                 Username
               </label>
               <input
@@ -93,18 +96,15 @@ const Login = () => {
                 id="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="block w-full px-3 py-2 text-gray-700 bg-gray-100 border border-gray-200 rounded focus:ring-blue-500 focus:border-blue-500"
+                className="input-field"
                 placeholder="Enter your username"
+                autoComplete="username"
                 required
               />
             </div>
 
-            {/* Password */}
             <div>
-              <label
-                htmlFor="password"
-                className="block mb-1 text-2xl font-medium text-gray-700"
-              >
+              <label htmlFor="password" className="label-field">
                 Password
               </label>
               <input
@@ -113,33 +113,24 @@ const Login = () => {
                 id="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="block w-full px-3 py-2 text-gray-700 bg-gray-100 border border-gray-200 rounded focus:ring-blue-500 focus:border-blue-500"
+                className="input-field"
                 placeholder="Enter your password"
+                autoComplete="current-password"
                 required
               />
             </div>
 
-            {/* Submit Button */}
-            <div className="mt-8 space-x-4">
-              <button
-                type="submit"
-                className="w-full px-6 py-3 text-lg font-semibold text-white transition duration-300 ease-in-out transform bg-black rounded-lg hover:text-black hover:bg-yellow-300 hover:shadow-lg"
-              >
-                {isLoading ? <BlinkBlur color="#2563eb" size="medium" text="" textColor="" /> : "Login"}
-              </button>
-            </div>
-
-            {/* Sign Up Link */}
-            <p className="mt-4 text-sm text-center text-gray-600">
-              Don't have an account?{" "}
-              <Link
-                to="/register"
-                className="font-medium text-blue-600 hover:underline"
-              >
-                Register here
-              </Link>
-            </p>
+            <button type="submit" className="btn-primary mt-2 w-full" disabled={isLoading}>
+              {isLoading ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : "Log in"}
+            </button>
           </form>
+
+          <p className="mt-6 text-center text-sm text-stone-500">
+            Don&apos;t have an account?{" "}
+            <Link to="/register" className="font-medium text-stone-900 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-900">
+              Register here
+            </Link>
+          </p>
         </div>
       </div>
       <ToastContainer />

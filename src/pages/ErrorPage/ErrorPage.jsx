@@ -1,16 +1,15 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 
 const ErrorPage = () => {
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100">
-      <h1 className="text-6xl font-bold text-red-600">Oops!</h1>
-      <p className="mt-4 text-2xl text-gray-700">There seems to be an error.</p>
-      <Link
-        to="/"
-        className="px-6 py-3 mt-6 text-lg font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700"
-      >
-        Go Back Home
+    <div className="animate-page-in flex min-h-screen flex-col items-center justify-center bg-[#FAF9F6] px-6 text-center">
+      <p className="text-sm font-semibold uppercase tracking-[0.14em] text-stone-500">Error</p>
+      <h1 className="mt-3 text-5xl font-semibold tracking-tight text-stone-900">Something went wrong</h1>
+      <p className="mt-4 max-w-md text-base text-stone-600">
+        The page you&apos;re looking for doesn&apos;t exist or ran into an unexpected problem.
+      </p>
+      <Link to="/" className="btn-primary mt-8 px-6">
+        Go back home
       </Link>
     </div>
   );

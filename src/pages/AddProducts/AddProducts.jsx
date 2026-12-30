@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { BlinkBlur } from 'react-loading-indicators';
+import { API_BASE_URL } from '../../utils/api';
+import Loader from '../../components/Loader/Loader';
 
 const AddProducts = () => {
   const [formData, setFormData] = useState({
@@ -25,7 +26,7 @@ const AddProducts = () => {
 
     const loadCategories = async () => {
       try {
-        const response = await fetch("https://lifted-listed-backend.onrender.com/product/category/");
+        const response = await fetch(`${API_BASE_URL}/product/category/`);
         const data = await response.json();
         setCategories(data);
         setIsCategoriesLoading(false);
@@ -64,18 +65,15 @@ const AddProducts = () => {
       categories: [parseInt(formData.categories)],
     };
 
-    console.log(newProduct)
-
     try {
       setIsProductAdding(true);
-      const response = await fetch("https://lifted-listed-backend.onrender.com/product/list/", {
+      const response = await fetch(`${API_BASE_URL}/product/list/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(newProduct),
       });
-      console.log(response);
 
       if (response.ok) {
         toast.success("Product has been listed successfully");
@@ -85,27 +83,32 @@ const AddProducts = () => {
         }, 3000);
       } else {
         const errorData = await response.json();
+        setIsProductAdding(false);
         toast.error(`Failed to list the product: ${errorData.message}`);
       }
     } catch (error) {
       console.error("Error adding product:", error);
+      setIsProductAdding(false);
       toast.error("Error adding product. Please try again.");
     }
   };
 
   return (
-    <section className="py-10 sm:py-16 lg:py-24">
-      <div className="px-6 mx-auto max-w-7xl lg:px-8">
-        <div className="p-8 bg-white rounded-lg shadow-lg">
-          <h1 className="mb-6 text-2xl font-bold text-center text-gray-800 md:text-4xl">Add Product</h1>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Product Name */}
+    <section className="container-page animate-page-in py-10 sm:py-14">
+      <ToastContainer />
+      <div className="mx-auto w-full max-w-2xl">
+        <div className="mb-8">
+          <h1 className="page-title">List a product</h1>
+          <p className="mt-2 text-sm text-stone-500">
+            Add a clear photo, description, and price so buyers know what they&apos;re getting.
+          </p>
+        </div>
+
+        <div className="card-surface p-6 sm:p-8">
+          <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label
-                htmlFor="name"
-                className="block mb-1 text-2xl font-medium text-gray-700"
-              >
-                Name
+              <label htmlFor="name" className="label-field">
+                Product name
               </label>
               <input
                 type="text"
@@ -113,18 +116,14 @@ const AddProducts = () => {
                 id="name"
                 value={formData.name}
                 onChange={handleChange}
-                placeholder="Enter product name"
-                className="w-full px-4 py-3 mt-2 text-gray-700 border border-gray-300 rounded-lg focus:ring focus:ring-blue-500 focus:outline-none"
+                placeholder="e.g. Vintage leather backpack"
+                className="input-field"
                 required
               />
             </div>
 
-            {/* Image URL */}
             <div>
-              <label
-                htmlFor="image"
-                className="block mb-1 text-2xl font-medium text-gray-700"
-              >
+              <label htmlFor="image" className="label-field">
                 Image URL
               </label>
               <input
@@ -133,18 +132,14 @@ const AddProducts = () => {
                 id="image"
                 value={formData.image}
                 onChange={handleChange}
-                placeholder="Enter image URL"
-                className="w-full px-4 py-3 mt-2 text-gray-700 border border-gray-300 rounded-lg focus:ring focus:ring-blue-500 focus:outline-none"
+                placeholder="https://example.com/photo.jpg"
+                className="input-field"
                 required
               />
             </div>
 
-            {/* Description */}
             <div>
-              <label
-                htmlFor="description"
-                className="block mb-1 text-2xl font-medium text-gray-700"
-              >
+              <label htmlFor="description" className="label-field">
                 Description
               </label>
               <textarea
@@ -152,76 +147,71 @@ const AddProducts = () => {
                 id="description"
                 value={formData.description}
                 onChange={handleChange}
-                placeholder="Enter product description"
-                className="w-full px-4 py-3 mt-2 text-gray-700 border border-gray-300 rounded-lg focus:ring focus:ring-blue-500 focus:outline-none"
+                placeholder="Describe the item's condition, size, and details"
+                className="textarea-field"
                 rows="4"
                 required
               ></textarea>
             </div>
 
-            {/* Price */}
-            <div>
-              <label
-                htmlFor="price"
-                className="block mb-1 text-2xl font-medium text-gray-700"
-              >
-                Price
-              </label>
-              <input
-                type="number"
-                name="price"
-                id="price"
-                value={formData.price}
-                onChange={handleChange}
-                placeholder="Enter product price"
-                className="w-full px-4 py-3 mt-2 text-gray-700 border border-gray-300 rounded-lg focus:ring focus:ring-blue-500 focus:outline-none"
-                required
-              />
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="price" className="label-field">
+                  Price (USD)
+                </label>
+                <input
+                  type="number"
+                  name="price"
+                  id="price"
+                  value={formData.price}
+                  onChange={handleChange}
+                  placeholder="0.00"
+                  min="0"
+                  className="input-field"
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="categories" className="label-field">
+                  Category
+                </label>
+                <select
+                  name="categories"
+                  id="categories"
+                  value={formData.categories}
+                  onChange={handleChange}
+                  className="select-field"
+                  required
+                >
+                  <option value="" disabled>
+                    Select a category
+                  </option>
+                  {isCategoriesLoading ? (
+                    <option disabled>Loading...</option>
+                  ) : (
+                    categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
             </div>
 
-            {/* Categories */}
-            <div>
-              <label
-                htmlFor="categories"
-                className="block mb-1 text-2xl font-medium text-gray-700"
-              >
-                Categories
-              </label>
-              <select
-                name="categories"
-                id="categories"
-                value={formData.categories}
-                onChange={handleChange}
-                className="w-full px-4 py-3 mt-2 text-gray-700 border border-gray-300 rounded-lg focus:ring focus:ring-blue-500 focus:outline-none"
-                required
-              >
-                <option value="" disabled>
-                  Select a category
-                </option>
-                {isCategoriesLoading ? (
-                  <option>Loading...</option>
-                ) : (
-                  categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            <div className="flex justify-center">
+            <div className="flex justify-end pt-2">
               <button
                 type="submit"
-                className="w-full px-6 py-3 text-lg font-semibold text-white transition duration-300 ease-in-out transform bg-black rounded-lg hover:text-black hover:bg-yellow-300 hover:shadow-lg"
+                className="btn-primary w-full sm:w-auto sm:px-6"
+                disabled={isProductAdding}
               >
-                {isProductAdding ? <BlinkBlur color="#2563eb" size="medium" text="" textColor="" /> : "Add Product"}
+                {isProductAdding ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : "List product"}
               </button>
             </div>
           </form>
         </div>
       </div>
-      <ToastContainer />
     </section>
   );
 };

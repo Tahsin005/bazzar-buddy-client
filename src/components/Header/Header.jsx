@@ -1,150 +1,151 @@
-import React, { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import { GiHamburgerMenu } from "react-icons/gi";
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import logo from '../../assets/logo.svg';
+import { clearAuth, useAuth } from '../../utils/authCheck';
+
+const navLinks = [
+  { to: '/about', label: 'About' },
+  { to: '/products', label: 'Products' },
+  { to: '/add-products', label: 'Sell an item' },
+];
 
 const Header = () => {
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const authenticated = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-    const toggleMenu = () => {
-        setIsMenuOpen(!isMenuOpen);
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setIsMenuOpen(false);
     };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMenuOpen]);
 
-    return (
-        <header className="bg-slate-100 rounded-xl">
-            <div className="px-4 mx-auto sm:px-6 lg:px-8">
-                <div className="flex items-center justify-between h-16 lg:h-20">
-                    <div className="flex-shrink-0">
-                        <Link to='/' title="" className="flex">
-                            <img
-                                className="w-auto h-8"
-                                src={logo}
-                                alt=""
-                            />
-                        </Link>
-                    </div>
+  const handleLogout = () => {
+    setIsMenuOpen(false);
+    clearAuth();
+    toast.success('Logged out successfully');
+    navigate('/login');
+  };
 
-                    {/* Hamburger Button */}
-                    <button
-                        type="button"
-                        onClick={toggleMenu} // Toggle menu on click
-                        className="inline-flex p-2 text-black transition-all duration-200 rounded-md lg:hidden focus:bg-gray-100 hover:bg-gray-100"
-                    >
-                        {/* Menu Icon */}
-                        {!isMenuOpen ? (
-                            <svg
-                                className="block w-6 h-6"
-                                xmlns="http://www.w3.org/2000/svg"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth="2"
-                                    d="M4 8h16M4 16h16"
-                                ></path>
-                            </svg>
-                        ) : (
-                            // Close Icon
-                            <svg
-                                className="block w-6 h-6"
-                                xmlns="http://www.w3.org/2000/svg"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth="2"
-                                    d="M6 18L18 6M6 6l12 12"
-                                ></path>
-                            </svg>
-                        )}
-                    </button>
+  const linkClass = ({ isActive }) =>
+    `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+      isActive
+        ? 'bg-stone-100 text-stone-900'
+        : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+    }`;
 
-                    {/* Mobile Menu */}
-                    {isMenuOpen && (
-                        <div className="absolute top-[85px] left-0 w-full bg-white bg-opacity-90 lg:hidden">
-                            <div className="flex flex-col items-center py-4 space-y-4">
-                                <NavLink
-                                    to="/about"
-                                    className={({ isActive }) =>
-                                        `text-base text-black hover:text-opacity-80 block mb-2 ${isActive ? 'text-blue-600' : 'hover:text-opacity-80'}`
-                                    }
-                                >
-                                    About Us
-                                </NavLink>
-                                <NavLink
-                                    to="/products"
-                                    className={({ isActive }) =>
-                                        `text-base text-black hover:text-opacity-80 block mb-2 ${isActive ? 'text-blue-600' : 'hover:text-opacity-80'}`
-                                    }
-                                >
-                                    Products
-                                </NavLink>
-                                <NavLink
-                                    to="/add-products"
-                                    className={({ isActive }) =>
-                                        `text-base text-black hover:text-opacity-80 block mb-2 ${isActive ? 'text-blue-600' : 'hover:text-opacity-80'}`
-                                    }
-                                >
-                                    Add Product
-                                </NavLink>
-                                <NavLink
-                                    to='/dashboard'
-                                    className={({ isActive }) =>
-                                        `inline-flex items-center justify-center px-5 py-2.5 text-base transition-all duration-200 hover:bg-yellow-300 hover:text-black focus:text-black focus:bg-yellow-300 font-semibold text-white bg-black rounded-xl`
-                                    }
-                                >
-                                    Dashboard
-                                </NavLink>
-                            </div>
-                        </div>
-                    )}
+  const mobileLinkClass = ({ isActive }) =>
+    `block rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+      isActive
+        ? 'bg-stone-100 text-stone-900'
+        : 'text-stone-700 hover:bg-stone-50'
+    }`;
 
-                    {/* Desktop Menu */}
-                    <div className="hidden lg:flex lg:items-center lg:justify-center lg:space-x-10">
-                        <NavLink
-                            to="/about"
-                            className={({ isActive }) =>
-                                `text-base text-black transition-all duration-200 hover:text-opacity-80 ${isActive ? 'text-blue-600' : ''}`
-                            }
-                        >
-                            About Us
-                        </NavLink>
-                        <NavLink
-                            to="/products"
-                            className={({ isActive }) =>
-                                `text-base text-black transition-all duration-200 hover:text-opacity-80 ${isActive ? 'text-blue-600' : ''}`
-                            }
-                        >
-                            Products
-                        </NavLink>
-                        <NavLink
-                            to="/add-products"
-                            className={({ isActive }) =>
-                                `text-base text-black transition-all duration-200 hover:text-opacity-80 ${isActive ? 'text-blue-600' : ''}`
-                            }
-                        >
-                            Add Product
-                        </NavLink>
-                    </div>
+  return (
+    <>
+      {isMenuOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setIsMenuOpen(false)}
+          className="fixed inset-0 z-40 bg-stone-950/20 backdrop-blur-[1px] lg:hidden"
+        />
+      )}
 
-                    <NavLink
-                        to='/dashboard'
-                        className={({ isActive }) =>
-                            `hidden lg:inline-flex items-center justify-center px-5 py-2.5 text-base transition-all duration-200 hover:bg-yellow-300 hover:text-black focus:text-black focus:bg-yellow-300 font-semibold text-white bg-black rounded-xl`
-                        }
-                    >
-                        Dashboard
-                    </NavLink>
-                </div>
-            </div>
-        </header>
-    );
-}
+      <header className="sticky top-3 z-50 rounded-2xl border border-stone-200/80 bg-white/90 shadow-sm backdrop-blur">
+        <div className="flex h-16 items-center justify-between px-4 sm:px-6">
+          <Link to="/" className="flex shrink-0 items-center" onClick={() => setIsMenuOpen(false)}>
+            <img className="h-8 w-auto" src={logo} alt="BazzarBuddy" />
+          </Link>
+
+          <nav className="hidden items-center gap-1 lg:flex">
+            {navLinks.map((link) => (
+              <NavLink key={link.to} to={link.to} className={linkClass}>
+                {link.label}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="hidden items-center gap-2 lg:flex">
+            {authenticated ? (
+              <button type="button" onClick={handleLogout} className="btn-ghost">
+                Log out
+              </button>
+            ) : (
+              <NavLink to="/login" className="btn-ghost">
+                Log in
+              </NavLink>
+            )}
+            <NavLink to="/dashboard" className="btn-primary h-10 px-4">
+              Dashboard
+            </NavLink>
+          </div>
+
+          <button
+            type="button"
+            aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={isMenuOpen}
+            aria-controls="mobile-menu"
+            onClick={() => setIsMenuOpen((open) => !open)}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-stone-700 transition hover:bg-stone-100 lg:hidden"
+          >
+            {isMenuOpen ? (
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" d="M4 8h16M4 16h16" />
+              </svg>
+            )}
+          </button>
+        </div>
+
+        {isMenuOpen && (
+          <div
+            id="mobile-menu"
+            className="animate-menu-in absolute inset-x-0 top-full z-50 mt-2 origin-top rounded-2xl border border-stone-200 bg-white p-2 shadow-xl lg:hidden"
+          >
+            <nav className="flex flex-col gap-1">
+              {navLinks.map((link) => (
+                <NavLink key={link.to} to={link.to} className={mobileLinkClass}>
+                  {link.label}
+                </NavLink>
+              ))}
+
+              <div className="my-2 h-px bg-stone-100" />
+
+              {authenticated ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
+                >
+                  Log out
+                </button>
+              ) : (
+                <NavLink to="/login" className={mobileLinkClass}>
+                  Log in
+                </NavLink>
+              )}
+
+              <NavLink to="/dashboard" className="btn-primary mt-1 w-full">
+                Dashboard
+              </NavLink>
+            </nav>
+          </div>
+        )}
+      </header>
+    </>
+  );
+};
 
 export default Header;

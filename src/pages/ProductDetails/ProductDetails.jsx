@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { BlinkBlur } from 'react-loading-indicators';
+import { useEffect, useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { FiArrowLeft } from 'react-icons/fi';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { API_BASE_URL } from '../../utils/api';
+import Loader from '../../components/Loader/Loader';
 
 const ProductDetails = () => {
   const location = useLocation();
@@ -14,22 +16,16 @@ const ProductDetails = () => {
   const [isReviewLoading, setIsReviewLoading] = useState(false);
   const [categories, setCategories] = useState([]);
 
-  if (!product) {
-    navigate('/products');
-    return null;
-  }
-  console.log(product)
-
-
   useEffect(() => {
+    if (!product) return;
+
     setIsReviewLoading(true);
     try {
       const user_account = localStorage.getItem('bazzar_buddy_user_account');
-      fetch(`https://lifted-listed-backend.onrender.com/user/account/${user_account}`)
+      fetch(`${API_BASE_URL}/user/account/${user_account}`)
         .then((res) => res.json())
         .then((data) => {
           if (data && data?.balance) {
-            console.log(data);
             setUserBalance(data.balance);
           }
         });
@@ -38,12 +34,11 @@ const ProductDetails = () => {
     }
 
     try {
-      fetch(`https://lifted-listed-backend.onrender.com/product/review/?product__id=${product?.id}`)
+      fetch(`${API_BASE_URL}/product/review/?product__id=${product?.id}`)
         .then((response) => response.json())
         .then((data) => {
           setReview(data);
           setIsReviewLoading(false);
-          console.log(data)
         });
     } catch (error) {
       console.error(error);
@@ -51,7 +46,7 @@ const ProductDetails = () => {
 
     const fetchCategories = async () => {
       try {
-        const response = await fetch('https://lifted-listed-backend.onrender.com/product/category/');
+        const response = await fetch(`${API_BASE_URL}/product/category/`);
         if (!response.ok) {
           throw new Error('Failed to fetch categories');
         }
@@ -63,7 +58,11 @@ const ProductDetails = () => {
     };
 
     fetchCategories();
-  }, [product.id]);
+  }, [product]);
+
+  if (!product) {
+    return <Navigate to="/products" replace />;
+  }
 
   const getCategoryName = (categoryId) => {
     const category = categories.find((cat) => cat.id === categoryId);
@@ -78,11 +77,10 @@ const ProductDetails = () => {
   const handlePurchase = (e) => {
     e.preventDefault();
     buyProduct(e);
-  }
+  };
 
   const buyProduct = (event) => {
     event.preventDefault();
-    const token = localStorage.getItem("bazzar_buddy_token");
 
     const product_id = product?.id;
     const user_id = localStorage.getItem("bazzar_buddy_user_id");
@@ -92,8 +90,6 @@ const ProductDetails = () => {
       toast.error('Product already bought by another user.');
       return;
     }
-
-    console.log(product.price, userBalance)
 
     if (product.price > userBalance) {
       toast.error("Insufficient balance to purchase the product.");
@@ -105,7 +101,7 @@ const ProductDetails = () => {
 
     seller_id = product.added_by;
 
-    fetch(`https://lifted-listed-backend.onrender.com/product/buy/`, {
+    fetch(`${API_BASE_URL}/product/buy/`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ product_id, user_id, seller_id }),
@@ -142,7 +138,7 @@ const ProductDetails = () => {
       formData.append("product", product_id);
       formData.append("user", user_id);
 
-      fetch(`https://lifted-listed-backend.onrender.com/product/review/`, {
+      fetch(`${API_BASE_URL}/product/review/`, {
         method: "POST",
         body: formData,
       })
@@ -164,96 +160,105 @@ const ProductDetails = () => {
   };
 
   const formatDate = (dateString) => {
+    if (!dateString) return '';
     const options = { year: 'numeric', month: 'long', day: 'numeric' };
     return new Date(dateString).toLocaleDateString(undefined, options);
   };
 
+  const isOwner = product.added_by == localStorage.getItem('bazzar_buddy_user_id');
+  const isBuyer = product.bought_by && product.bought_by == localStorage.getItem("bazzar_buddy_user_id");
+  const canReview = Boolean(isBuyer || isOwner);
+
   return (
-    <div className="px-4 py-10 mx-auto max-w-7xl sm:px-6 lg:px-8">
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-        {/* Product Image Section */}
-        <div>
+    <div className="container-page animate-page-in pt-6 sm:pt-10">
+      <Link
+        to="/products"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-stone-500 transition hover:text-stone-900"
+      >
+        <FiArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Back to products
+      </Link>
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
+
+        <div className="overflow-hidden rounded-3xl border border-stone-200 bg-stone-100">
           <img
             src={product.image}
             alt={product.name}
-            className="object-cover w-full h-auto rounded-lg shadow-md"
+            className="aspect-square w-full object-cover"
           />
         </div>
 
-        {/* Product Info Section */}
+
         <div className="flex flex-col justify-center">
-          <h1 className="mb-4 text-4xl font-bold text-gray-800">
+          <span className="badge-soft self-start bg-stone-100 text-stone-600">
+            {product.categories.map((categoryId) => getCategoryName(categoryId)).join(', ')}
+          </span>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
             {product.name}
           </h1>
-          <h2 className="mb-2 text-lg text-gray-600">
-            Category: {product.categories.map((categoryId) => getCategoryName(categoryId)).join(', ')}
-          </h2>
-          <p className="mb-4 text-2xl font-semibold text-blue-600">${product.price}</p>
-          <p className="mb-6 leading-relaxed text-gray-700">
-            {product.description}
-          </p>
+          <p className="mt-4 text-2xl font-semibold text-stone-900">${product.price}</p>
 
-          {/* Add to Cart and Buy Now Buttons */}
-          <div className="flex gap-4">
-            {product.added_by == localStorage.getItem('bazzar_buddy_user_id') && (<Link
-              to='/edit-products'
-              state={{ product }}
-              className="lg:inline-flex items-center justify-center px-5 py-2.5 text-base transition-all duration-200 hover:bg-yellow-300 hover:text-black focus:text-black focus:bg-yellow-300 font-semibold text-white bg-black rounded-xl"
-            >
-              Edit Product
-            </Link>)}
-            {userBalance && (<button onClick={handlePurchase} className="px-6 py-3 font-semibold text-black transition duration-300 ease-in-out transform bg-yellow-400 shadow-lg rounded-xl hover:bg-yellow-300">
-              {product.bought_by ? "Sold Out" : "Buy Now"}
-            </button>)}
+          <div className="my-6 h-px bg-stone-200" />
+
+          <p className="text-base leading-relaxed text-stone-600">{product.description}</p>
+
+          <div className="mt-8 flex flex-wrap gap-3">
+            {isOwner && (
+              <Link to="/edit-products" state={{ product }} className="btn-secondary">
+                Edit product
+              </Link>
+            )}
+            {userBalance && (
+              <button onClick={handlePurchase} className="btn-primary px-6">
+                {product.bought_by ? "Sold out" : "Buy now"}
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Reviews Section */}
-      {(product?.bought_by && product?.bought_by == localStorage.getItem("bazzar_buddy_user_id")) || (product?.added_by && product?.added_by == localStorage.getItem("bazzar_buddy_user_id")) ? (<div className="mt-16">
-        <h2 className="mb-6 text-3xl font-bold text-gray-800">{review.length > 0 ? "Review" : ''}</h2>
 
-        {isReviewLoading ? (<div className="flex items-center justify-start h-32">
-          <BlinkBlur color="#2563eb" size="small" text="" textColor="" />
-        </div>) : (review.length > 0 ? (
-          // Show the review if submitted
-          <div className="p-4 border rounded-lg shadow-sm bg-gray-50">
-            <p className="text-gray-700">
-              <div className="mb-4">
-              <strong>User's Review:</strong>
+      {canReview && (
+        <div className="mt-16 max-w-2xl">
+          <h2 className="section-title">Reviews</h2>
+          <div className="mt-4">
+            {isReviewLoading ? (
+              <div className="flex h-24 items-center">
+                <Loader className="h-6 w-6" />
               </div>
-              {review.map((rev, index) => (
-                <div key={index} className="p-4 border rounded-lg shadow-sm bg-gray-50">
-                  <p className="text-gray-700">
-                    <strong>{rev.body}</strong>
-                    <p>{formatDate(rev.created_on)}</p>
-                  </p>
-                </div>
-              ))}
-            </p>
+            ) : review.length > 0 ? (
+              <div className="space-y-3">
+                {review.map((rev, index) => (
+                  <div key={index} className="card-surface p-4">
+                    <p className="text-sm text-stone-800">{rev.body}</p>
+                    {rev.created_on && (
+                      <p className="mt-2 text-xs text-stone-500">{formatDate(rev.created_on)}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="card-surface p-5">
+                <label htmlFor="review" className="label-field">
+                  Write a review
+                </label>
+                <textarea
+                  id="review"
+                  value={newReview}
+                  onChange={(e) => setNewReview(e.target.value)}
+                  className="textarea-field"
+                  placeholder="Share your experience with this product..."
+                  rows="4"
+                ></textarea>
+                <button type="submit" className="btn-primary mt-4">
+                  Submit review
+                </button>
+              </form>
+            )}
           </div>
-        ) : (<form
-          onSubmit={handleSubmit}
-          className="p-4 border rounded-lg shadow-sm bg-gray-50"
-        >
-          <label className="block mb-2 font-medium text-gray-700">
-            Submit Your Review:
-          </label>
-          <textarea
-            value={newReview}
-            onChange={(e) => setNewReview(e.target.value)}
-            className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300"
-            placeholder="Write your review here..."
-            rows="4"
-          ></textarea>
-          <button
-            type="submit"
-            className="px-6 py-2 mt-4 font-semibold text-white transition duration-300 ease-in-out transform bg-black shadow-lg rounded-xl hover:bg-yellow-300 hover:text-black"
-          >
-            Submit Review
-          </button>
-        </form>))}
-      </div>) : ""}
+        </div>
+      )}
 
       <ToastContainer />
     </div>

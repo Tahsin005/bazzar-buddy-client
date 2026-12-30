@@ -1,14 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { BlinkBlur } from 'react-loading-indicators';
 import { useNavigate } from 'react-router-dom';
+import { API_BASE_URL } from '../../utils/api';
+import Loader from '../../components/Loader/Loader';
 
 const EditProfile = () => {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const user_id = localStorage.getItem('bazzar_buddy_user_id');
@@ -19,17 +19,16 @@ const EditProfile = () => {
     const loadInstance = () => {
       setIsLoading(true);
       try {
-        fetch(`https://lifted-listed-backend.onrender.com/user/allUser/${user_id}/`)
+        fetch(`${API_BASE_URL}/user/allUser/${user_id}/`)
           .then((res) => res.json())
           .then((user) => {
             setFirstName(user.first_name);
             setLastName(user.last_name);
             setEmail(user.email);
             try {
-              fetch(`https://lifted-listed-backend.onrender.com/user/account/${user_account}/`)
+              fetch(`${API_BASE_URL}/user/account/${user_account}/`)
                 .then((response) => response.json())
-                .then((account) => {
-                  console.log(account);
+                .then(() => {
                   setIsLoading(false);
                 });
             } catch (error) {
@@ -64,11 +63,10 @@ const EditProfile = () => {
     formData.append('email', email);
 
     try {
-      const response = await fetch(`https://lifted-listed-backend.onrender.com/user/update/${user_id}/`, {
+      await fetch(`${API_BASE_URL}/user/update/${user_id}/`, {
         method: 'PATCH',
         body: formData,
       });
-      const data = await response.json();
       toast.success('Account updated successfully');
       setTimeout(() => {
         navigate('/dashboard/profile/edit-profile');
@@ -82,65 +80,71 @@ const EditProfile = () => {
   };
 
   return (
-    <main className="pt-2 mx-auto mt-2">
-      <h1 className="mb-8 text-2xl font-bold text-center md:text-3xl">Edit Your Profile</h1>
-      {isLoading ? (
-        <div className="flex items-center justify-center h-52">
-          <BlinkBlur color="#2563eb" size="medium" text="" textColor="" />
-        </div>
-      ) : (
-        <form onSubmit={handleEditProfile}>
-          <div className="mb-4">
-            <label htmlFor="first_name" className="block mb-1 text-xl font-medium text-gray-700 lg:text-2xl">
-              First Name
-            </label>
-            <input
-              type="text"
-              id="first_name"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              className="w-full px-3 py-2 leading-tight text-gray-700 border rounded shadow appearance-none focus:outline-none focus:shadow-outline"
-            />
-          </div>
+    <div className="animate-page-in mx-auto w-full max-w-lg">
+      <ToastContainer />
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Edit profile</h1>
+        <p className="mt-1.5 text-sm text-stone-500">Update your basic account information.</p>
+      </div>
 
-          <div className="mb-4">
-            <label htmlFor="last_name" className="block mb-1 text-xl font-medium text-gray-700 lg:text-2xl">
-              Last Name
-            </label>
-            <input
-              type="text"
-              id="last_name"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              className="w-full px-3 py-2 leading-tight text-gray-700 border rounded shadow appearance-none focus:outline-none focus:shadow-outline"
-            />
+      <div className="card-surface p-6 sm:p-8">
+        {isLoading && !firstName ? (
+          <div className="flex h-52 items-center justify-center">
+            <Loader className="h-8 w-8" />
           </div>
+        ) : (
+          <form onSubmit={handleEditProfile} className="space-y-5">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="first_name" className="label-field">
+                  First name
+                </label>
+                <input
+                  type="text"
+                  id="first_name"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label htmlFor="last_name" className="label-field">
+                  Last name
+                </label>
+                <input
+                  type="text"
+                  id="last_name"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  className="input-field"
+                />
+              </div>
+            </div>
 
-          <div className="mb-4">
-            <label htmlFor="email" className="block mb-1 text-xl font-medium text-gray-700 lg:text-2xl">
-              Email
-            </label>
-            <input
-              type="email"
-              id="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3 py-2 leading-tight text-gray-700 border rounded shadow appearance-none focus:outline-none focus:shadow-outline"
-            />
-          </div>
+            <div>
+              <label htmlFor="email" className="label-field">
+                Email address
+              </label>
+              <input
+                type="email"
+                id="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="input-field"
+              />
+            </div>
 
-          <div className="mb-4">
             <button
               type="submit"
-              className="w-full px-6 py-3 text-base font-semibold text-white transition duration-300 ease-in-out transform bg-black rounded-lg hover:text-black hover:bg-yellow-300 lg:text-lg hover:shadow-lg"
+              className="btn-primary w-full"
+              disabled={isLoading}
             >
-              Update Profile
+              {isLoading ? <Loader className="h-5 w-5 border-white/30 border-t-white" /> : "Update profile"}
             </button>
-          </div>
-        </form>
-      )}
-      <ToastContainer />
-    </main>
+          </form>
+        )}
+      </div>
+    </div>
   );
 };
 
