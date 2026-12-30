@@ -3,6 +3,7 @@ import { FiShoppingBag } from 'react-icons/fi';
 import { usePaginatedList } from '../../utils/usePaginatedList';
 import ProductCard, { ProductCardSkeleton } from '../../components/ProductCard/ProductCard';
 import EmptyState from '../../components/EmptyState/EmptyState';
+import Pagination from '../../components/Pagination/Pagination';
 
 const PAGE_SIZE = 9;
 
@@ -24,26 +25,25 @@ const MyPurchasedProducts = () => {
 
   return (
     <div className="animate-page-in">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">My purchased products</h1>
-        <p className="mt-1.5 text-sm text-stone-500">Items you&apos;ve bought through BazzarBuddy.</p>
+      <div className="mb-7">
+        <p className="eyebrow">Buying & selling</p>
+        <h1 className="page-title mt-2">Purchased items</h1>
+        <p className="mt-2.5 text-[15px] text-stone-600">
+          Everything you&apos;ve bought through BazzarBuddy, in one place.
+        </p>
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, index) => (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
             <ProductCardSkeleton key={index} />
           ))}
         </div>
       ) : error ? (
-        <EmptyState
-          icon={FiShoppingBag}
-          title="Could not load purchases"
-          description={error}
-        />
+        <EmptyState icon={FiShoppingBag} title="Could not load purchases" description={error} />
       ) : products.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -53,37 +53,21 @@ const MyPurchasedProducts = () => {
             ))}
           </div>
 
-          {totalPages > 1 && (
-            <div className="mt-8 flex items-center justify-center gap-4">
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={!hasPrevious}
-                className="btn-secondary h-10 px-4"
-              >
-                Previous
-              </button>
-              <span className="text-sm text-stone-600">
-                Page {page} of {totalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPage((p) => p + 1)}
-                disabled={!hasNext}
-                className="btn-secondary h-10 px-4"
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            hasPrevious={hasPrevious}
+            hasNext={hasNext}
+            setPage={setPage}
+          />
         </>
       ) : (
         <EmptyState
           icon={FiShoppingBag}
           title="Nothing purchased yet"
-          description="Products you buy will appear here."
+          description="Products you buy with your balance will appear here."
           action={
-            <Link to="/products" className="btn-primary mt-5">
+            <Link to="/products" className="btn-primary">
               Browse products
             </Link>
           }

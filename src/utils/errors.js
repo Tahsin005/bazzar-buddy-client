@@ -11,3 +11,17 @@ export const getErrorMessage = (data, fallback = 'Something went wrong. Please t
   }
   return fallback;
 };
+
+/**
+ * Turn a DRF validation error payload into `{ field: message }` so forms can
+ * attach messages to the input that caused them instead of only a toast.
+ */
+export const getFieldErrors = (data) => {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+  const result = {};
+  Object.entries(data).forEach(([field, value]) => {
+    if (field === 'detail' || field === 'non_field_errors' || field === 'error') return;
+    result[field] = getErrorMessage(value, '');
+  });
+  return result;
+};

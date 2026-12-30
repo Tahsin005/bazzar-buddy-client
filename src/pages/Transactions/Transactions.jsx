@@ -1,10 +1,32 @@
-import { FiInbox } from 'react-icons/fi';
+import { FiArrowDownLeft, FiArrowUp, FiArrowUpRight, FiInbox, FiPlusCircle } from 'react-icons/fi';
 import { usePaginatedList } from '../../utils/usePaginatedList';
 import { formatMoney } from '../../utils/format';
-import Loader from '../../components/Loader/Loader';
 import EmptyState from '../../components/EmptyState/EmptyState';
+import Pagination from '../../components/Pagination/Pagination';
 
 const PAGE_SIZE = 10;
+
+const getTypeMeta = (transactionType) => {
+  switch (transactionType?.toLowerCase()) {
+    case 'deposit':
+      return { badge: 'bg-sky-50 text-sky-700', sign: '+', tone: 'text-sky-700', icon: FiPlusCircle };
+    case 'receive':
+      return { badge: 'bg-emerald-50 text-emerald-700', sign: '+', tone: 'text-emerald-700', icon: FiArrowDownLeft };
+    case 'pay':
+      return { badge: 'bg-red-50 text-red-700', sign: '−', tone: 'text-stone-900', icon: FiArrowUpRight };
+    default:
+      return { badge: 'bg-stone-100 text-stone-600', sign: '', tone: 'text-stone-900', icon: FiArrowUp };
+  }
+};
+
+const formatDateTime = (timestamp) =>
+  new Date(timestamp).toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
 const Transactions = () => {
   const {
@@ -22,101 +44,115 @@ const Transactions = () => {
     PAGE_SIZE,
   );
 
-  const getBadgeClass = (transactionType) => {
-    switch (transactionType?.toLowerCase()) {
-      case 'deposit':
-        return 'badge-soft bg-sky-50 text-sky-700';
-      case 'receive':
-        return 'badge-soft bg-emerald-50 text-emerald-700';
-      case 'pay':
-        return 'badge-soft bg-red-50 text-red-700';
-      default:
-        return 'badge-soft bg-stone-100 text-stone-600';
-    }
-  };
-
-  const isOutgoing = (transactionType) => transactionType?.toLowerCase() === 'pay';
-
   return (
-    <div className="animate-page-in mx-auto w-full max-w-4xl">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Transactions</h1>
-        <p className="mt-1.5 text-sm text-stone-500">A record of deposits, payments, and incoming funds.</p>
+    <div className="animate-page-in mx-auto w-full max-w-5xl">
+      <div className="mb-7">
+        <p className="eyebrow">Balance</p>
+        <h1 className="page-title mt-2">Transactions</h1>
+        <p className="mt-2.5 text-[15px] text-stone-600">
+          A record of every deposit, payment, and incoming fund on your account.
+        </p>
       </div>
 
       {error && (
-        <div id="error-container" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
       {isLoading ? (
-        <div className="flex h-52 items-center justify-center">
-          <Loader className="h-8 w-8" />
+        <div className="space-y-3">
+          {Array.from({ length: 5 }).map((_, index) => (
+            <div key={index} className="h-20 animate-pulse rounded-2xl bg-stone-200/50" />
+          ))}
         </div>
       ) : transactions.length > 0 ? (
         <>
-          <div className="card-surface overflow-hidden">
+
+          <ul className="space-y-3 md:hidden">
+            {transactions.map((transaction) => {
+              const meta = getTypeMeta(transaction.transaction_type);
+              return (
+                <li key={transaction.id} className="card-surface p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`badge-soft min-w-0 truncate ${meta.badge}`}>
+                      {transaction.transaction_type}
+                    </span>
+                    <span className={`shrink-0 font-display text-lg font-medium ${meta.tone}`}>
+                      {meta.sign}
+                      {formatMoney(transaction.amount)}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between gap-3 text-xs text-stone-500">
+                    <span className="min-w-0 truncate">
+                      {transaction.product_name || 'Balance top-up'}
+                    </span>
+                    <span className="shrink-0">{formatDateTime(transaction.timestamp)}</span>
+                  </div>
+                  <p className="mt-2 border-t border-stone-100 pt-2 text-xs text-stone-500">
+                    Balance after: {formatMoney(transaction.balance_after_transaction)}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+
+
+          <div className="card-surface hidden overflow-hidden md:block">
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
+                <caption className="sr-only">Your transaction history</caption>
                 <thead>
-                  <tr className="border-b border-stone-100 bg-stone-50 text-left text-xs font-semibold uppercase tracking-wider text-stone-500">
-                    <th className="px-4 py-3 font-semibold">Amount</th>
-                    <th className="px-4 py-3 font-semibold">Balance after</th>
-                    <th className="px-4 py-3 font-semibold">Type</th>
-                    <th className="px-4 py-3 font-semibold">Item</th>
-                    <th className="px-4 py-3 font-semibold">Date</th>
+                  <tr className="border-b border-stone-100 bg-stone-50 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-stone-500">
+                    <th scope="col" className="px-5 py-3.5">Type</th>
+                    <th scope="col" className="px-5 py-3.5">Item</th>
+                    <th scope="col" className="px-5 py-3.5 text-right">Amount</th>
+                    <th scope="col" className="px-5 py-3.5 text-right">Balance after</th>
+                    <th scope="col" className="px-5 py-3.5 text-right">Date</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {transactions.map((transaction) => (
-                    <tr key={transaction.id} className="text-stone-700">
-                      <td className={`whitespace-nowrap px-4 py-3 font-medium ${isOutgoing(transaction.transaction_type) ? 'text-stone-900' : 'text-emerald-700'}`}>
-                        {isOutgoing(transaction.transaction_type) ? '-' : '+'}
-                        {formatMoney(transaction.amount)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        {formatMoney(transaction.balance_after_transaction)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={getBadgeClass(transaction.transaction_type)}>
-                          {transaction.transaction_type}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-stone-600">{transaction.product_name || '—'}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-stone-500">
-                        {new Date(transaction.timestamp).toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
+                  {transactions.map((transaction) => {
+                    const meta = getTypeMeta(transaction.transaction_type);
+                    return (
+                      <tr key={transaction.id} className="text-stone-700 transition hover:bg-stone-50/60">
+                        <td className="whitespace-nowrap px-5 py-3.5">
+                          <span className={`badge-soft ${meta.badge}`}>
+                            {transaction.transaction_type}
+                          </span>
+                        </td>
+                        <td className="max-w-[16rem] px-5 py-3.5">
+                          <span className="block truncate text-stone-600">
+                            {transaction.product_name || '—'}
+                          </span>
+                        </td>
+                        <td
+                          className={`whitespace-nowrap px-5 py-3.5 text-right font-display text-[1.05rem] font-medium ${meta.tone}`}
+                        >
+                          {meta.sign}
+                          {formatMoney(transaction.amount)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-right text-stone-600">
+                          {formatMoney(transaction.balance_after_transaction)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-right text-stone-500">
+                          {formatDateTime(transaction.timestamp)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
 
-          {totalPages > 1 && (
-            <div className="mt-8 flex items-center justify-center gap-4">
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={!hasPrevious}
-                className="btn-secondary h-10 px-4"
-              >
-                Previous
-              </button>
-              <span className="text-sm text-stone-600">
-                Page {page} of {totalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPage((p) => p + 1)}
-                disabled={!hasNext}
-                className="btn-secondary h-10 px-4"
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            hasPrevious={hasPrevious}
+            hasNext={hasNext}
+            setPage={setPage}
+          />
         </>
       ) : (
         <EmptyState

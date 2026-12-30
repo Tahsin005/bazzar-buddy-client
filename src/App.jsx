@@ -7,14 +7,18 @@ import Footer from './components/Footer/Footer';
 function App() {
   return (
     <div className="flex min-h-screen flex-col">
-      <div className="container-page py-4 sm:py-5">
-        <Header />
-      </div>
+      <Header />
       <main className="flex-1">
         <Outlet />
       </main>
       <Footer />
-      <ToastContainer position="top-right" autoClose={3000} />
+      <ToastContainer
+        position="bottom-right"
+        autoClose={3500}
+        closeOnClick
+        pauseOnHover
+        theme="light"
+      />
     </div>
   );
 }

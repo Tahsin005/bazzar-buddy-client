@@ -27,8 +27,8 @@ Bazzar Buddy is your premier online marketplace where users can both buy and sel
 ### Steps
 
 ```bash
-git clone https://github.com/Tahsin005/BazzarBuddy
-cd BazzarBuddy/bazzar-buddy-client
+git clone https://github.com/Tahsin005/bazzar-buddy-client
+cd bazzar-buddy-client
 npm install
 cp .env.example .env   # VITE_API_BASE_URL=/api/v1 (Vite proxies /api to the Django server)
 npm run dev
